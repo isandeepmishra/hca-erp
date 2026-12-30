@@ -31,17 +31,24 @@
   <!-- ========================================================= -->
   <!-- PUBLIC FACULTY DIRECTORY MODAL (NO LOGIN REQUIRED)        -->
   <!-- ========================================================= -->
-  <div id="facultyModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeFacultyModal()">
+  <div id="facultyModal" class="fixed inset-0 z-40 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeFacultyModal()">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 fade-in">
       <div class="flex items-center justify-between border-b pb-3 mb-4">
         <div>
           <h2 class="text-xl font-bold text-blue-950">👨‍🏫 Know Your Teachers</h2>
-          <p class="text-xs text-slate-500">Hindu College, Amritsar • Public Faculty Directory</p>
+          <p class="text-xs text-slate-500">Hindu College, Amritsar • Click any card for full details</p>
         </div>
         <button onclick="closeFacultyModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
       </div>
       <div id="publicFacultyList" class="grid sm:grid-cols-2 gap-3"></div>
     </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- TEACHER FULL DETAIL MODAL (POPUP ON CARD CLICK)           -->
+  <!-- ========================================================= -->
+  <div id="teacherDetailModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeTeacherDetailModal()">
+    <div id="teacherDetailContent" class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 fade-in"></div>
   </div>
 
   <!-- ========================================================= -->
@@ -294,29 +301,79 @@
       return `<div class="${sizeClass} rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-extrabold border-2 border-amber-400 shrink-0 shadow-sm">${initials}</div>`;
     }
 
+    // PUBLIC FACULTY DIRECTORY (NO SR. NO. SHOWN, CLICKABLE CARDS)
     function openFacultyModal() {
       const sorted = getSortedTeachers();
       const list = document.getElementById('publicFacultyList');
       if (!sorted.length) {
         list.innerHTML = `<div class="sm:col-span-2 text-center py-8 text-sm text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office & Library → + Add Teacher</strong> se teachers add karein.</div>`;
       } else {
-        list.innerHTML = sorted.map(({ t }) => `
-          <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-3">
+        list.innerHTML = sorted.map(({ t, idx }) => `
+          <button onclick="openTeacherDetailModal(${idx})" class="text-left p-3.5 bg-slate-50 hover:bg-blue-50/70 border border-slate-200 hover:border-blue-300 rounded-xl flex items-start gap-3 transition cursor-pointer w-full">
             ${teacherAvatarHtml(t, 'w-14 h-14 text-lg')}
-            <div class="min-w-0">
-              ${t.serial ? `<span class="inline-block text-[10px] font-bold bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full mb-1">Sr. No. ${t.serial}</span>` : ''}
-              <p class="font-bold text-sm text-blue-950">${t.name}</p>
-              <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
-              <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
-              ${t.meet ? `<p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap break-words">${t.meet}</p>` : ''}
+            <div class="min-w-0 flex-1">
+              <p class="font-bold text-sm text-blue-950 truncate">${t.name}</p>
+              ${t.designation ? `<p class="text-[11px] font-bold text-amber-700">${t.designation}</p>` : ''}
+              <p class="text-xs text-slate-600 mt-0.5">${t.dept || ''}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
+              <p class="text-xs text-slate-700 mt-1 truncate"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
+              <p class="text-[11px] text-blue-800 font-semibold mt-1.5">View Full Profile →</p>
             </div>
-          </div>`).join('');
+          </button>`).join('');
       }
       document.getElementById('facultyModal').classList.remove('hidden');
     }
 
     function closeFacultyModal() {
       document.getElementById('facultyModal').classList.add('hidden');
+    }
+
+    // TEACHER FULL DETAIL POPUP CARD
+    function openTeacherDetailModal(idx) {
+      const t = db.teachers[idx];
+      if (!t) return;
+      document.getElementById('teacherDetailContent').innerHTML = `
+        <div class="flex items-start justify-between gap-4 pb-4 border-b">
+          <div class="flex items-center gap-4">
+            ${teacherAvatarHtml(t, 'w-20 h-20 text-2xl')}
+            <div>
+              <h3 class="text-xl font-extrabold text-blue-950">${t.name}</h3>
+              ${t.designation ? `<span class="inline-block mt-1 text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">${t.designation}</span>` : ''}
+              ${t.dept ? `<p class="text-xs text-slate-500 mt-1">${t.dept}</p>` : ''}
+            </div>
+          </div>
+          <button onclick="closeTeacherDetailModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4 text-xs">
+          <div class="bg-slate-50 border rounded-xl p-3">
+            <p class="text-[11px] text-slate-500 font-semibold uppercase">Qualification</p>
+            <p class="font-bold text-slate-800 mt-0.5">${t.qual || 'N/A'}</p>
+          </div>
+          <div class="bg-slate-50 border rounded-xl p-3">
+            <p class="text-[11px] text-slate-500 font-semibold uppercase">Experience</p>
+            <p class="font-bold text-slate-800 mt-0.5">${t.exp || 'N/A'}</p>
+          </div>
+          <div class="bg-slate-50 border rounded-xl p-3 sm:col-span-2">
+            <p class="text-[11px] text-slate-500 font-semibold uppercase">Subjects Taught</p>
+            <p class="font-bold text-slate-800 mt-0.5">${t.subjects || 'N/A'}</p>
+          </div>
+        </div>
+
+        ${t.meet ? `
+          <div class="bg-blue-50/70 border-l-4 border-blue-900 rounded-r-xl p-4 mb-4">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-blue-900 mb-1.5">Additional Information / Details</p>
+            <p class="text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">${t.meet}</p>
+          </div>` : ''}
+
+        <div class="flex justify-end pt-2 border-t">
+          <button onclick="closeTeacherDetailModal()" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-5 py-2.5 rounded-xl">Close</button>
+        </div>
+      `;
+      document.getElementById('teacherDetailModal').classList.remove('hidden');
+    }
+
+    function closeTeacherDetailModal() {
+      document.getElementById('teacherDetailModal').classList.add('hidden');
     }
 
     function generateRandomPin() {
@@ -766,6 +823,7 @@
       const profileBox = firstTeacher
         ? `<div class="space-y-2 text-sm">
             <input id="tName" value="${firstTeacher.name || ''}" class="w-full border rounded-lg px-3 py-2" placeholder="Full Name" />
+            <input id="tDesig" value="${firstTeacher.designation || ''}" class="w-full border rounded-lg px-3 py-2" placeholder="Designation (e.g. Principal, Asst. Professor)" />
             <input id="tQual" value="${firstTeacher.qual || ''}" class="w-full border rounded-lg px-3 py-2" placeholder="Qualification" />
             <input id="tSub" value="${firstTeacher.subjects || ''}" class="w-full border rounded-lg px-3 py-2" placeholder="Subjects" />
             <textarea id="tMeet" maxlength="2000" rows="3" class="w-full border rounded-lg px-3 py-2" placeholder="Additional details (up to 2000 characters)">${firstTeacher.meet || ''}</textarea>
@@ -795,6 +853,7 @@
     function saveTeacherProfile() {
       if (!db.teachers.length) return;
       db.teachers[0].name = document.getElementById('tName').value;
+      db.teachers[0].designation = document.getElementById('tDesig').value;
       db.teachers[0].qual = document.getElementById('tQual').value;
       db.teachers[0].subjects = document.getElementById('tSub').value;
       db.teachers[0].meet = document.getElementById('tMeet').value;
@@ -814,13 +873,16 @@
         </td></tr>`;
       }
       return sorted.map(({ t, idx }) => `
-        <tr class="border-b hover:bg-amber-50/40 transition">
+        <tr onclick="openTeacherDetailModal(${idx})" class="border-b hover:bg-amber-50/40 cursor-pointer transition">
           <td class="p-3 font-bold text-blue-950 whitespace-nowrap">${t.serial || '-'}</td>
           <td class="p-3">${teacherAvatarHtml(t, 'w-10 h-10 text-sm')}</td>
-          <td class="p-3 font-semibold text-slate-800 whitespace-nowrap">${t.name}</td>
+          <td class="p-3">
+            <div class="font-semibold text-slate-800 whitespace-nowrap">${t.name}</div>
+            ${t.designation ? `<div class="text-[11px] text-amber-700 font-semibold">${t.designation}</div>` : ''}
+          </td>
           <td class="p-3 text-slate-600 text-xs">${t.dept || 'N/A'}${t.qual ? ' • ' + t.qual : ''}</td>
           <td class="p-3 text-slate-600 text-xs">${t.subjects || 'N/A'}</td>
-          <td class="p-3 whitespace-nowrap">
+          <td class="p-3 whitespace-nowrap" onclick="event.stopPropagation()">
             <button onclick="deleteTeacher(${idx})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Delete</button>
           </td>
         </tr>`).join('');
@@ -906,10 +968,11 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
             <input id="ntSerial" type="number" min="1" placeholder="Serial No. (e.g. 1, 2, 3)" class="border rounded-lg px-3 py-2" />
             <input id="ntName" placeholder="Teacher Name" class="border rounded-lg px-3 py-2" />
+            <input id="ntDesignation" placeholder="Designation (e.g. Principal, Asst. Prof.)" class="border rounded-lg px-3 py-2" />
             <input id="ntDept" placeholder="Department" class="border rounded-lg px-3 py-2" />
             <input id="ntQual" placeholder="Qualification" class="border rounded-lg px-3 py-2" />
             <input id="ntExp" placeholder="Experience (e.g. 5 Years)" class="border rounded-lg px-3 py-2" />
-            <input id="ntSub" placeholder="Subjects Taught" class="border rounded-lg px-3 py-2" />
+            <input id="ntSub" placeholder="Subjects Taught" class="border rounded-lg px-3 py-2 md:col-span-3" />
             <div class="md:col-span-3">
               <textarea
                 id="ntMeet"
@@ -955,7 +1018,7 @@
         <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
           <div class="p-4 border-b flex items-center justify-between">
             <span class="font-bold text-blue-950 text-sm">👨‍🏫 Teachers / Faculty List (${db.teachers.length})</span>
-            <span class="text-[11px] text-slate-500">Sorted by Serial No. (Seniority)</span>
+            <span class="text-[11px] text-slate-500">Sorted by Serial No. • Click row for full card</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
@@ -1101,6 +1164,7 @@
         db.teachers.push({
           serial: serial ? Number(serial) : db.teachers.length + 1,
           name,
+          designation: document.getElementById('ntDesignation').value.trim(),
           dept: document.getElementById('ntDept').value.trim(),
           qual: document.getElementById('ntQual').value.trim(),
           exp: document.getElementById('ntExp').value.trim(),
@@ -1109,7 +1173,7 @@
           photo: photoData || ''
         });
         saveDB();
-        showToast(`✅ Teacher <strong>${name}</strong> (Sr. No. ${serial || db.teachers.length}) cloud par save ho gaye!`);
+        showToast(`✅ Teacher <strong>${name}</strong> cloud par save ho gaye!`);
         renderDashboard('staff');
       };
 
@@ -1254,17 +1318,16 @@
       const tt = db.timetable.map(t => `<div class="p-3 border-b flex justify-between items-center"><div><p class="font-bold text-sm text-blue-950">${t.subject}</p><p class="text-xs text-slate-500">${t.time} • ${t.teacher} • Room ${t.room}</p></div><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status==='Live Now'?'bg-green-100 text-green-700':'bg-slate-100 text-slate-600'}">${t.status}</span></div>`).join('');
       const sortedTeachers = getSortedTeachers();
       const dir = sortedTeachers.length
-        ? sortedTeachers.map(({ t }) => `
-          <div class="p-3 bg-slate-50 border rounded-xl flex items-start gap-3">
+        ? sortedTeachers.map(({ t, idx }) => `
+          <button onclick="openTeacherDetailModal(${idx})" class="w-full text-left p-3 bg-slate-50 hover:bg-blue-50/70 border hover:border-blue-300 rounded-xl flex items-start gap-3 transition cursor-pointer">
             ${teacherAvatarHtml(t, 'w-12 h-12 text-base')}
-            <div class="min-w-0">
-              ${t.serial ? `<span class="inline-block text-[10px] font-bold bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full mb-1">Sr. No. ${t.serial}</span>` : ''}
-              <p class="font-bold text-sm text-blue-950">${t.name}</p>
-              <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
-              <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
-              ${t.meet ? `<p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap break-words">${t.meet}</p>` : ''}
+            <div class="min-w-0 flex-1">
+              <p class="font-bold text-sm text-blue-950 truncate">${t.name}</p>
+              ${t.designation ? `<p class="text-[11px] font-bold text-amber-700">${t.designation}</p>` : ''}
+              <p class="text-xs text-slate-600">${t.dept || ''}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
+              <p class="text-xs text-slate-700 mt-1 truncate"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
             </div>
-          </div>`).join('')
+          </button>`).join('')
         : `<p class="text-xs text-slate-500">Abhi koi teacher add nahi hua hai.</p>`;
 
       if (!s) {
