@@ -96,7 +96,7 @@
   <!-- ========================================================= -->
   <div id="welcomeScreen" class="flex-1 flex flex-col justify-between bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white">
 
-    <!-- YELLOW HEADER LIVE NOTICE TICKER (MATCHING PREVIEW DESIGN) -->
+    <!-- YELLOW HEADER LIVE NOTICE TICKER -->
     <div id="homeNoticeTicker" class="bg-amber-400 text-slate-950 py-2 px-3 sm:px-5 flex items-center gap-3 shadow-md overflow-hidden">
       <span class="shrink-0 inline-flex items-center gap-1.5 bg-slate-950 text-amber-400 text-[10px] font-extrabold tracking-wider uppercase px-2.5 py-1 rounded-full">
         <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
@@ -256,6 +256,7 @@
       currentRole: null,
       students: [],
       teachers: [
+        { name: 'Dr. Rakesh Kumar', dept: 'Principal', qual: 'Principal, Hindu College, Amritsar', exp: '', subjects: 'Administration & Academics', meet: '10:00 AM - 1:00 PM (Principal Office)', photo: '', isPrincipal: true },
         { name: 'Dr. Sunita Sharma', dept: 'Computer Science', qual: 'Ph.D., M.Tech', exp: '12 Years', subjects: 'OS, DBMS', meet: '12:30 PM - 1:30 PM (Room 12)', photo: '' },
         { name: 'Prof. Rajesh Verma', dept: 'Computer Science', qual: 'M.Sc., NET', exp: '8 Years', subjects: 'Data Structures, C++', meet: '1:00 PM - 2:00 PM (Lab 2)', photo: '' },
         { name: 'Dr. Anil Khanna', dept: 'Commerce', qual: 'Ph.D., M.Com', exp: '15 Years', subjects: 'Corporate Accounting', meet: '11:30 AM - 12:30 PM (Room 5)', photo: '' }
@@ -289,14 +290,16 @@
     }
 
     function openFacultyModal() {
+      const sorted = [...db.teachers].sort((a, b) => (b.isPrincipal ? 1 : 0) - (a.isPrincipal ? 1 : 0));
       const list = document.getElementById('publicFacultyList');
-      list.innerHTML = db.teachers.map(t => `
-        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex items-start gap-3">
-          ${teacherAvatarHtml(t, 'w-14 h-14 text-lg')}
+      list.innerHTML = sorted.map(t => `
+        <div class="p-3.5 ${t.isPrincipal ? 'sm:col-span-2 bg-amber-50 border-amber-400 border-2' : 'bg-slate-50 border-slate-200 border'} rounded-xl flex items-start gap-3">
+          ${teacherAvatarHtml(t, t.isPrincipal ? 'w-16 h-16 text-xl' : 'w-14 h-14 text-lg')}
           <div class="min-w-0">
-            <p class="font-bold text-sm text-blue-950">${t.name}</p>
-            <p class="text-xs text-slate-600">${t.dept} • ${t.qual} (${t.exp})</p>
-            <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects}</p>
+            ${t.isPrincipal ? `<span class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-blue-950 text-amber-300 px-2 py-0.5 rounded-full mb-1">Principal</span>` : ''}
+            <p class="font-bold ${t.isPrincipal ? 'text-base' : 'text-sm'} text-blue-950">${t.name}</p>
+            <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
+            <p class="text-xs text-slate-700 mt-1"><strong>Subjects / Role:</strong> ${t.subjects}</p>
             <p class="text-xs text-amber-700 mt-0.5"><strong>Meeting Time:</strong> ${t.meet}</p>
           </div>
         </div>`).join('');
@@ -755,7 +758,7 @@
         <div class="grid md:grid-cols-2 gap-6">
           <div class="bg-white rounded-2xl shadow-sm border p-4"><h3 class="font-bold text-blue-950 mb-3">Quick Attendance Marking</h3>${list}</div>
           <div class="bg-white rounded-2xl shadow-sm border p-4">
-            <h3 class="font-bold text-blue-950 mb-3">Update My Profile (Visible to Students)</h3>
+            <h3 class="font-bold text-blue-950 mb-3">Update Principal / My Profile (Visible to Students)</h3>
             <div class="flex items-center gap-3 mb-3">
               ${teacherAvatarHtml(db.teachers[0], 'w-14 h-14 text-lg')}
               <div class="text-xs text-slate-500">
@@ -790,7 +793,7 @@
         db.teachers[0].meet = document.getElementById('tMeet').value;
         if (photoData) db.teachers[0].photo = photoData;
         saveDB();
-        showToast('✅ Teacher profile & photo updated and synced to cloud!');
+        showToast('✅ Profile & photo updated and synced to cloud!');
         renderDashboard('teacher');
       };
 
@@ -1193,13 +1196,15 @@
         ? db.students.find(x => String(x.roll).trim() === String(activeStudentRoll).trim())
         : db.students[0];
       const tt = db.timetable.map(t => `<div class="p-3 border-b flex justify-between items-center"><div><p class="font-bold text-sm text-blue-950">${t.subject}</p><p class="text-xs text-slate-500">${t.time} • ${t.teacher} • Room ${t.room}</p></div><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status==='Live Now'?'bg-green-100 text-green-700':'bg-slate-100 text-slate-600'}">${t.status}</span></div>`).join('');
-      const dir = db.teachers.map(t => `
-        <div class="p-3 bg-slate-50 rounded-xl border flex items-start gap-3">
-          ${teacherAvatarHtml(t, 'w-12 h-12 text-base')}
+      const sortedTeachers = [...db.teachers].sort((a, b) => (b.isPrincipal ? 1 : 0) - (a.isPrincipal ? 1 : 0));
+      const dir = sortedTeachers.map(t => `
+        <div class="p-3 ${t.isPrincipal ? 'bg-amber-50 border-amber-400 border-2' : 'bg-slate-50 border'} rounded-xl flex items-start gap-3">
+          ${teacherAvatarHtml(t, t.isPrincipal ? 'w-14 h-14 text-lg' : 'w-12 h-12 text-base')}
           <div>
+            ${t.isPrincipal ? `<span class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-blue-950 text-amber-300 px-2 py-0.5 rounded-full mb-1">Principal</span>` : ''}
             <p class="font-bold text-sm text-blue-950">${t.name}</p>
-            <p class="text-xs text-slate-600">${t.dept} • ${t.qual} (${t.exp})</p>
-            <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects}</p>
+            <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
+            <p class="text-xs text-slate-700 mt-1"><strong>Subjects / Role:</strong> ${t.subjects}</p>
             <p class="text-xs text-amber-700"><strong>Meet:</strong> ${t.meet}</p>
           </div>
         </div>`).join('');
