@@ -209,7 +209,7 @@
       const t = document.getElementById('toast');
       t.innerHTML = msg;
       t.classList.remove('hidden');
-      setTimeout(() => t.classList.add('hidden'), 4000);
+      setTimeout(() => t.classList.add('hidden'), 4500);
     }
 
     function openLogin(role) {
@@ -463,7 +463,7 @@
       toggleForm('teacherFormBox');
     }
 
-    // Excel Import (Matches exact format: ROLLNO, STUDENT NAME, FATHER NAME, MOTHER NAME, SEX, CATEGORY, ADDRESS1, ADDRESS2, ADDRESS3, PHONE NO., PARENT PH NO., CLASS, Terms)
+    // Smart Excel Import (Auto-detects header row, ignores extra spaces/dots/case)
     function importExcel(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -472,27 +472,47 @@
         const data = new Uint8Array(e.target.result);
         const workbook = XLSX.read(data, { type: 'array' });
         const sheet = workbook.Sheets[workbook.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet);
+
+        const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        if (!rawRows.length) return showToast('⚠️ Excel file khaali hai.');
+
+        const clean = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        let headerIdx = rawRows.findIndex(row =>
+          row.some(cell => ['rollno', 'roll', 'studentname', 'name'].includes(clean(cell)))
+        );
+        if (headerIdx === -1) headerIdx = 0;
+
+        const headers = rawRows[headerIdx].map(clean);
+        const getVal = (row, keys) => {
+          for (const k of keys) {
+            const idx = headers.indexOf(k);
+            if (idx !== -1 && row[idx] !== undefined && String(row[idx]).trim() !== '') {
+              return String(row[idx]).trim();
+            }
+          }
+          return '';
+        };
 
         let added = 0;
-        rows.forEach(r => {
-          const roll = String(r['ROLLNO'] || r['Roll No'] || r['Roll No.'] || '').trim();
-          const name = String(r['STUDENT NAME'] || r['Student Name'] || r['Name'] || '').trim();
+        for (let i = headerIdx + 1; i < rawRows.length; i++) {
+          const row = rawRows[i];
+          const roll = getVal(row, ['rollno', 'roll', 'rollnumber', 'univrollno']);
+          const name = getVal(row, ['studentname', 'name', 'studentsname']);
           if (roll && name) {
             db.students.push({
               roll,
               name,
-              father: String(r['FATHER NAME'] || r['Father Name'] || '').trim(),
-              mother: String(r['MOTHER NAME'] || r['Mother Name'] || '').trim(),
-              sex: String(r['SEX'] || r['Sex'] || '').trim(),
-              category: String(r['CATEGORY'] || r['Category'] || '').trim(),
-              address1: String(r['ADDRESS1'] || r['Address1'] || '').trim(),
-              address2: String(r['ADDRESS2'] || r['Address2'] || '').trim(),
-              address3: String(r['ADDRESS3'] || r['Address3'] || '').trim(),
-              phone: String(r['PHONE NO.'] || r['PHONE NO'] || r['Mobile No'] || '').trim(),
-              parentPhone: String(r['PARENT PH NO.'] || r['PARENT PH NO'] || r['Parent Ph No'] || '').trim(),
-              course: String(r['CLASS'] || r['Class'] || 'General').trim(),
-              terms: String(r['Terms'] || r['TERMS'] || '').trim(),
+              father: getVal(row, ['fathername', 'father', 'fname']),
+              mother: getVal(row, ['mothername', 'mother', 'mname']),
+              sex: getVal(row, ['sex', 'gender']),
+              category: getVal(row, ['category', 'cat']),
+              address1: getVal(row, ['address1', 'address', 'add1']),
+              address2: getVal(row, ['address2', 'add2']),
+              address3: getVal(row, ['address3', 'add3', 'city']),
+              phone: getVal(row, ['phoneno', 'phone', 'mobileno', 'mobile', 'contact']),
+              parentPhone: getVal(row, ['parentphno', 'parentphone', 'parentmobile', 'fphone']),
+              course: getVal(row, ['class', 'course', 'classname']) || 'General',
+              terms: getVal(row, ['terms', 'term', 'session']),
               photo: '',
               totalLectures: 0,
               attended: 0,
@@ -505,8 +525,13 @@
             });
             added++;
           }
-        });
-        showToast(`✅ Excel se <strong>${added} students</strong> add ho gaye!`);
+        }
+
+        if (added === 0) {
+          showToast(`⚠️ 0 students imported. Detected headers: <strong>${rawRows[headerIdx].slice(0, 5).join(', ')}</strong>`);
+        } else {
+          showToast(`✅ Excel se <strong>${added} students</strong> successfully import ho gaye!`);
+        }
         renderDashboard('staff');
         event.target.value = '';
       };
