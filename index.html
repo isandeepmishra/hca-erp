@@ -120,9 +120,78 @@
     const db = {
       currentRole: null,
       students: [
-        { roll: '240112', name: 'Aman Verma', father: 'Sh. Ramesh Verma', mother: 'Smt. Sunita Verma', course: 'BCA Sem 3', phone: '9876500112', subjects: 'Data Structures, OS, DBMS, C++', address: 'Dhab Khatikan, Amritsar', photo: '', totalLectures: 120, attended: 94, totalFee: 24000, paidFee: 19500, sgpa: '8.2', books: [{ title: 'C++ Programming', due: '2027-01-05', fine: 0 }], docStatus: 'DMC Ready to Collect', remarks: ['Active in Coding Club', 'Good class discipline'] },
-        { roll: '240115', name: 'Priya Sharma', father: 'Sh. Anil Sharma', mother: 'Smt. Meena Sharma', course: 'B.Com Sem 5', phone: '9876500115', subjects: 'Corporate Accounting, Taxation, Auditing', address: 'Lawrence Road, Amritsar', photo: '', totalLectures: 110, attended: 74, totalFee: 22000, paidFee: 22000, sgpa: '7.6', books: [{ title: 'Corporate Accounting', due: '2026-12-20', fine: 50 }], docStatus: 'Bonafide In Process', remarks: ['Attendance below 75% alert'] },
-        { roll: '240118', name: 'Rohit Singh', father: 'S. Gurpreet Singh', mother: 'Smt. Harjit Kaur', course: 'B.Sc IT Sem 3', phone: '9876500118', subjects: 'DBMS, Computer Networks, Python', address: 'Ranjit Avenue, Amritsar', photo: '', totalLectures: 115, attended: 102, totalFee: 25000, paidFee: 25000, sgpa: '8.9', books: [], docStatus: 'No Pending Request', remarks: ['Class topper in DBMS'] }
+        {
+          roll: '240112',
+          name: 'Aman Verma',
+          father: 'Sh. Ramesh Verma',
+          mother: 'Smt. Sunita Verma',
+          sex: 'Male',
+          category: 'General',
+          address1: 'H.No. 14, Gali No. 2',
+          address2: 'Dhab Khatikan',
+          address3: 'Amritsar',
+          phone: '9876500112',
+          parentPhone: '9876500100',
+          course: 'BCA Sem 3',
+          terms: '2026-27',
+          photo: '',
+          totalLectures: 120,
+          attended: 94,
+          totalFee: 24000,
+          paidFee: 19500,
+          sgpa: '8.2',
+          books: [{ title: 'C++ Programming', due: '2027-01-05', fine: 0 }],
+          docStatus: 'DMC Ready to Collect',
+          remarks: ['Active in Coding Club', 'Good class discipline']
+        },
+        {
+          roll: '240115',
+          name: 'Priya Sharma',
+          father: 'Sh. Anil Sharma',
+          mother: 'Smt. Meena Sharma',
+          sex: 'Female',
+          category: 'OBC',
+          address1: 'Flat 4B, Green Avenue',
+          address2: 'Lawrence Road',
+          address3: 'Amritsar',
+          phone: '9876500115',
+          parentPhone: '9876500101',
+          course: 'B.Com Sem 5',
+          terms: '2026-27',
+          photo: '',
+          totalLectures: 110,
+          attended: 74,
+          totalFee: 22000,
+          paidFee: 22000,
+          sgpa: '7.6',
+          books: [{ title: 'Corporate Accounting', due: '2026-12-20', fine: 50 }],
+          docStatus: 'Bonafide In Process',
+          remarks: ['Attendance below 75% alert']
+        },
+        {
+          roll: '240118',
+          name: 'Rohit Singh',
+          father: 'S. Gurpreet Singh',
+          mother: 'Smt. Harjit Kaur',
+          sex: 'Male',
+          category: 'SC',
+          address1: 'SCO 22, Block C',
+          address2: 'Ranjit Avenue',
+          address3: 'Amritsar',
+          phone: '9876500118',
+          parentPhone: '9876500102',
+          course: 'B.Sc IT Sem 3',
+          terms: '2026-27',
+          photo: '',
+          totalLectures: 115,
+          attended: 102,
+          totalFee: 25000,
+          paidFee: 25000,
+          sgpa: '8.9',
+          books: [],
+          docStatus: 'No Pending Request',
+          remarks: ['Class topper in DBMS']
+        }
       ],
       teachers: [
         { name: 'Dr. Sunita Sharma', dept: 'Computer Science', qual: 'Ph.D., M.Tech', exp: '12 Years', subjects: 'OS, DBMS', meet: '12:30 PM - 1:30 PM (Room 12)' },
@@ -183,7 +252,7 @@
         const bal = s.totalFee - s.paidFee;
         const avatar = s.photo ? `<img src="${s.photo}" class="w-9 h-9 rounded-full object-cover border">` : `<div class="w-9 h-9 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold text-xs">${s.name[0]}</div>`;
         return `<tr class="border-b hover:bg-slate-50">
-          <td class="p-3"><div class="flex items-center gap-2">${avatar}<div><div class="font-semibold">${s.roll} - ${s.name}</div><div class="text-xs text-slate-500">${s.course} • ${s.father || ''}</div></div></div></td>
+          <td class="p-3"><div class="flex items-center gap-2">${avatar}<div><div class="font-semibold">${s.roll} - ${s.name}</div><div class="text-xs text-slate-500">${s.course} • ${s.terms || ''} • ${s.category || ''}</div></div></div></td>
           <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-bold ${pct < 75 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${pct}% (${s.attended}/${s.totalLectures})</span></td>
           <td class="p-3 font-semibold">${s.sgpa}</td>
           <td class="p-3 font-bold ${bal > 0 ? 'text-red-600' : 'text-green-700'}">₹${bal.toLocaleString()}</td>
@@ -255,17 +324,19 @@
         const bal = s.totalFee - s.paidFee;
         const bText = s.books.length ? s.books.map(b => `${b.title} (Due: ${b.due}${b.fine ? ', Fine ₹'+b.fine : ''})`).join('<br>') : 'No book issued';
         const avatar = s.photo ? `<img src="${s.photo}" class="w-10 h-10 rounded-full object-cover border">` : `<div class="w-10 h-10 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold text-xs">${s.name[0]}</div>`;
-        return `<div class="bg-white rounded-2xl shadow-sm border p-4 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">${avatar}<div><strong class="text-sm block">${s.roll} - ${s.name}</strong><span class="text-[11px] text-slate-500">${s.course} • ${s.father || ''}</span></div></div>
+        const fullAddress = [s.address1, s.address2, s.address3].filter(Boolean).join(', ') || 'N/A';
+        return `<div class="bg-white rounded-2xl shadow-sm border p-4 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 pb-1 border-b">
+            <div class="flex items-center gap-2">${avatar}<div><strong class="text-sm block">${s.roll} - ${s.name}</strong><span class="text-[11px] text-slate-500">${s.course} • ${s.terms || ''}</span></div></div>
             <span class="text-xs font-bold ${bal>0?'text-red-600':'text-green-700'}">Bal: ₹${bal}</span>
           </div>
-          <p class="text-xs text-slate-600"><strong>Mother:</strong> ${s.mother || 'N/A'} | <strong>Mobile:</strong> ${s.phone || 'N/A'}</p>
-          <p class="text-xs text-slate-600"><strong>Subjects:</strong> ${s.subjects || 'N/A'}</p>
-          <p class="text-xs text-slate-600"><strong>Address:</strong> ${s.address || 'N/A'}</p>
+          <p class="text-xs text-slate-600"><strong>Father:</strong> ${s.father || 'N/A'} | <strong>Mother:</strong> ${s.mother || 'N/A'}</p>
+          <p class="text-xs text-slate-600"><strong>Sex:</strong> ${s.sex || 'N/A'} | <strong>Category:</strong> ${s.category || 'N/A'}</p>
+          <p class="text-xs text-slate-600"><strong>Phone:</strong> ${s.phone || 'N/A'} | <strong>Parent Ph:</strong> ${s.parentPhone || 'N/A'}</p>
+          <p class="text-xs text-slate-600"><strong>Address:</strong> ${fullAddress}</p>
           <p class="text-xs text-slate-600"><strong>Document:</strong> ${s.docStatus}</p>
           <p class="text-xs text-slate-600"><strong>Library:</strong> ${bText}</p>
-          <div class="flex flex-wrap gap-2 pt-1">
+          <div class="flex flex-wrap gap-2 pt-2">
             ${bal > 0 ? `<button onclick="clearFee(${i})" class="bg-blue-900 text-white text-xs px-2.5 py-1.5 rounded-lg">Mark Fee Paid</button>` : ''}
             <button onclick="issueBook(${i})" class="bg-amber-500 text-slate-950 font-semibold text-xs px-2.5 py-1.5 rounded-lg">+ Issue Book</button>
             <a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, reminder from Hindu College Amritsar Office: Doc status '${s.docStatus}', Pending fee Rs.${bal}.`)}" class="bg-green-600 text-white text-xs px-2.5 py-1.5 rounded-lg">WhatsApp</a>
@@ -285,19 +356,29 @@
           </div>
         </div>
 
-        <!-- Add Student Form -->
+        <!-- Add Student Form (Exact Excel Format Fields) -->
         <div id="studentFormBox" class="hidden bg-white rounded-2xl shadow-sm border p-4 mb-6">
           <h3 class="font-bold text-blue-950 mb-3">Add New Student Record</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
-            <input id="sRoll" placeholder="Roll No." class="border rounded-lg px-3 py-2" />
-            <input id="sName" placeholder="Student Name" class="border rounded-lg px-3 py-2" />
-            <input id="sFather" placeholder="Father Name" class="border rounded-lg px-3 py-2" />
-            <input id="sMother" placeholder="Mother Name" class="border rounded-lg px-3 py-2" />
-            <input id="sClass" placeholder="Class (e.g. BCA Sem 3)" class="border rounded-lg px-3 py-2" />
-            <input id="sPhone" placeholder="Mobile No." class="border rounded-lg px-3 py-2" />
-            <input id="sSubjects" placeholder="Subjects (comma separated)" class="border rounded-lg px-3 py-2 md:col-span-2" />
-            <input id="sPhoto" type="file" accept="image/*" class="border rounded-lg px-2 py-1.5 text-xs" />
-            <textarea id="sAddress" placeholder="Full Address" class="border rounded-lg px-3 py-2 md:col-span-3" rows="2"></textarea>
+            <input id="sRoll" placeholder="ROLLNO" class="border rounded-lg px-3 py-2" />
+            <input id="sName" placeholder="STUDENT NAME" class="border rounded-lg px-3 py-2" />
+            <input id="sFather" placeholder="FATHER NAME" class="border rounded-lg px-3 py-2" />
+            <input id="sMother" placeholder="MOTHER NAME" class="border rounded-lg px-3 py-2" />
+            <select id="sSex" class="border rounded-lg px-3 py-2 bg-white">
+              <option value="">Select SEX</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+            <input id="sCategory" placeholder="CATEGORY (e.g. General, SC, OBC)" class="border rounded-lg px-3 py-2" />
+            <input id="sAddress1" placeholder="ADDRESS1" class="border rounded-lg px-3 py-2" />
+            <input id="sAddress2" placeholder="ADDRESS2" class="border rounded-lg px-3 py-2" />
+            <input id="sAddress3" placeholder="ADDRESS3 (City/State)" class="border rounded-lg px-3 py-2" />
+            <input id="sPhone" placeholder="PHONE NO." class="border rounded-lg px-3 py-2" />
+            <input id="sParentPhone" placeholder="PARENT PH NO." class="border rounded-lg px-3 py-2" />
+            <input id="sClass" placeholder="CLASS (e.g. BCA Sem 3)" class="border rounded-lg px-3 py-2" />
+            <input id="sTerms" placeholder="Terms (e.g. 2026-27)" class="border rounded-lg px-3 py-2" />
+            <input id="sPhoto" type="file" accept="image/*" class="border rounded-lg px-2 py-1.5 text-xs md:col-span-2" />
           </div>
           <button onclick="addStudent()" class="mt-3 bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs px-4 py-2 rounded-lg">Save Student</button>
         </div>
@@ -326,7 +407,7 @@
     function addStudent() {
       const roll = document.getElementById('sRoll').value.trim();
       const name = document.getElementById('sName').value.trim();
-      if (!roll || !name) return showToast('⚠️ Roll No. aur Student Name zaroori hain.');
+      if (!roll || !name) return showToast('⚠️ ROLLNO aur STUDENT NAME zaroori hain.');
 
       const fileInput = document.getElementById('sPhoto');
       const saveRecord = (photoData) => {
@@ -335,10 +416,15 @@
           name,
           father: document.getElementById('sFather').value.trim(),
           mother: document.getElementById('sMother').value.trim(),
-          course: document.getElementById('sClass').value.trim() || 'General',
+          sex: document.getElementById('sSex').value.trim(),
+          category: document.getElementById('sCategory').value.trim(),
+          address1: document.getElementById('sAddress1').value.trim(),
+          address2: document.getElementById('sAddress2').value.trim(),
+          address3: document.getElementById('sAddress3').value.trim(),
           phone: document.getElementById('sPhone').value.trim(),
-          subjects: document.getElementById('sSubjects').value.trim(),
-          address: document.getElementById('sAddress').value.trim(),
+          parentPhone: document.getElementById('sParentPhone').value.trim(),
+          course: document.getElementById('sClass').value.trim() || 'General',
+          terms: document.getElementById('sTerms').value.trim(),
           photo: photoData || '',
           totalLectures: 0,
           attended: 0,
@@ -349,7 +435,7 @@
           docStatus: 'No Pending Request',
           remarks: []
         });
-        showToast(`✅ Student <strong>${name}</strong> (Roll: ${roll}) added!`);
+        showToast(`✅ Student <strong>${name}</strong> (ROLLNO: ${roll}) added!`);
         renderDashboard('staff');
       };
 
@@ -377,7 +463,7 @@
       toggleForm('teacherFormBox');
     }
 
-    // Excel se Students Data Import karne ke liye
+    // Excel Import (Matches exact format: ROLLNO, STUDENT NAME, FATHER NAME, MOTHER NAME, SEX, CATEGORY, ADDRESS1, ADDRESS2, ADDRESS3, PHONE NO., PARENT PH NO., CLASS, Terms)
     function importExcel(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -390,24 +476,29 @@
 
         let added = 0;
         rows.forEach(r => {
-          const roll = String(r['Roll No'] || r['Roll No.'] || r['Roll'] || r['roll'] || '').trim();
-          const name = String(r['Student Name'] || r['Name'] || r['name'] || '').trim();
+          const roll = String(r['ROLLNO'] || r['Roll No'] || r['Roll No.'] || '').trim();
+          const name = String(r['STUDENT NAME'] || r['Student Name'] || r['Name'] || '').trim();
           if (roll && name) {
             db.students.push({
               roll,
               name,
-              father: String(r['Father Name'] || r['Father'] || '').trim(),
-              mother: String(r['Mother Name'] || r['Mother'] || '').trim(),
-              course: String(r['Class'] || r['Course'] || 'General').trim(),
-              phone: String(r['Mobile No'] || r['Mobile'] || r['Phone'] || '').trim(),
-              subjects: String(r['Subjects'] || '').trim(),
-              address: String(r['Address'] || '').trim(),
+              father: String(r['FATHER NAME'] || r['Father Name'] || '').trim(),
+              mother: String(r['MOTHER NAME'] || r['Mother Name'] || '').trim(),
+              sex: String(r['SEX'] || r['Sex'] || '').trim(),
+              category: String(r['CATEGORY'] || r['Category'] || '').trim(),
+              address1: String(r['ADDRESS1'] || r['Address1'] || '').trim(),
+              address2: String(r['ADDRESS2'] || r['Address2'] || '').trim(),
+              address3: String(r['ADDRESS3'] || r['Address3'] || '').trim(),
+              phone: String(r['PHONE NO.'] || r['PHONE NO'] || r['Mobile No'] || '').trim(),
+              parentPhone: String(r['PARENT PH NO.'] || r['PARENT PH NO'] || r['Parent Ph No'] || '').trim(),
+              course: String(r['CLASS'] || r['Class'] || 'General').trim(),
+              terms: String(r['Terms'] || r['TERMS'] || '').trim(),
               photo: '',
-              totalLectures: Number(r['Total Lectures'] || 0),
-              attended: Number(r['Attended'] || 0),
-              totalFee: Number(r['Total Fee'] || 24000),
-              paidFee: Number(r['Paid Fee'] || 0),
-              sgpa: String(r['SGPA'] || '-'),
+              totalLectures: 0,
+              attended: 0,
+              totalFee: 24000,
+              paidFee: 0,
+              sgpa: '-',
               books: [],
               docStatus: 'No Pending Request',
               remarks: []
@@ -422,25 +513,22 @@
       reader.readAsArrayBuffer(file);
     }
 
-    // App ka Student Data Excel mein Download (Export) karne ke liye
+    // Excel Export (Exact format requested)
     function exportExcel() {
       const exportData = db.students.map(s => ({
-        'Roll No': s.roll,
-        'Student Name': s.name,
-        'Father Name': s.father || '',
-        'Mother Name': s.mother || '',
-        'Class': s.course || '',
-        'Mobile No': s.phone || '',
-        'Subjects': s.subjects || '',
-        'Address': s.address || '',
-        'Total Lectures': s.totalLectures || 0,
-        'Attended': s.attended || 0,
-        'Total Fee': s.totalFee || 0,
-        'Paid Fee': s.paidFee || 0,
-        'Pending Fee': (s.totalFee || 0) - (s.paidFee || 0),
-        'SGPA': s.sgpa || '-',
-        'Library Books': s.books.length,
-        'Document Status': s.docStatus || ''
+        'ROLLNO': s.roll,
+        'STUDENT NAME': s.name,
+        'FATHER NAME': s.father || '',
+        'MOTHER NAME': s.mother || '',
+        'SEX': s.sex || '',
+        'CATEGORY': s.category || '',
+        'ADDRESS1': s.address1 || '',
+        'ADDRESS2': s.address2 || '',
+        'ADDRESS3': s.address3 || '',
+        'PHONE NO.': s.phone || '',
+        'PARENT PH NO.': s.parentPhone || '',
+        'CLASS': s.course || '',
+        'Terms': s.terms || ''
       }));
 
       const ws = XLSX.utils.json_to_sheet(exportData);
