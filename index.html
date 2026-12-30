@@ -255,11 +255,7 @@
     const db = {
       currentRole: null,
       students: [],
-      teachers: [
-        { name: 'Dr. Sunita Sharma', dept: 'Computer Science', qual: 'Ph.D., M.Tech', exp: '12 Years', subjects: 'OS, DBMS', meet: '12:30 PM - 1:30 PM (Room 12)', photo: '' },
-        { name: 'Prof. Rajesh Verma', dept: 'Computer Science', qual: 'M.Sc., NET', exp: '8 Years', subjects: 'Data Structures, C++', meet: '1:00 PM - 2:00 PM (Lab 2)', photo: '' },
-        { name: 'Dr. Anil Khanna', dept: 'Commerce', qual: 'Ph.D., M.Com', exp: '15 Years', subjects: 'Corporate Accounting', meet: '11:30 AM - 12:30 PM (Room 5)', photo: '' }
-      ],
+      teachers: [],
       timetable: [
         { time: '09:30 - 10:20 AM', subject: 'Data Structures', teacher: 'Prof. Rajesh Verma', room: 'Lab 2', status: 'Live Now' },
         { time: '10:20 - 11:10 AM', subject: 'Operating Systems', teacher: 'Dr. Sunita Sharma', room: '104', status: 'Upcoming' },
@@ -269,6 +265,16 @@
     };
 
     const DB_KEY = 'hca_erp_permanent_data_v1';
+
+    function getSortedTeachers() {
+      return db.teachers
+        .map((t, idx) => ({ t, idx }))
+        .sort((a, b) => {
+          const sa = (a.t.serial !== undefined && a.t.serial !== '' && !isNaN(a.t.serial)) ? Number(a.t.serial) : 99999;
+          const sb = (b.t.serial !== undefined && b.t.serial !== '' && !isNaN(b.t.serial)) ? Number(b.t.serial) : 99999;
+          return sa - sb;
+        });
+    }
 
     function updateHomeNotice() {
       const txt = document.getElementById('homeNoticeText');
@@ -289,17 +295,23 @@
     }
 
     function openFacultyModal() {
+      const sorted = getSortedTeachers();
       const list = document.getElementById('publicFacultyList');
-      list.innerHTML = db.teachers.map(t => `
-        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-3">
-          ${teacherAvatarHtml(t, 'w-14 h-14 text-lg')}
-          <div class="min-w-0">
-            <p class="font-bold text-sm text-blue-950">${t.name}</p>
-            <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
-            <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
-            ${t.meet ? `<p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap break-words">${t.meet}</p>` : ''}
-          </div>
-        </div>`).join('');
+      if (!sorted.length) {
+        list.innerHTML = `<div class="sm:col-span-2 text-center py-8 text-sm text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office & Library → + Add Teacher</strong> se teachers add karein.</div>`;
+      } else {
+        list.innerHTML = sorted.map(({ t }) => `
+          <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-3">
+            ${teacherAvatarHtml(t, 'w-14 h-14 text-lg')}
+            <div class="min-w-0">
+              ${t.serial ? `<span class="inline-block text-[10px] font-bold bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full mb-1">Sr. No. ${t.serial}</span>` : ''}
+              <p class="font-bold text-sm text-blue-950">${t.name}</p>
+              <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
+              <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
+              ${t.meet ? `<p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap break-words">${t.meet}</p>` : ''}
+            </div>
+          </div>`).join('');
+      }
       document.getElementById('facultyModal').classList.remove('hidden');
     }
 
@@ -739,7 +751,7 @@
     }
 
     // =========================================================
-    // TEACHER DASHBOARD (WITHOUT PRINCIPAL PHOTO UPLOAD)
+    // TEACHER DASHBOARD
     // =========================================================
     function renderTeacher() {
       const list = db.students.length
@@ -750,19 +762,24 @@
           </div>`).join('')
         : `<p class="text-xs text-slate-500 p-3">Abhi koi student nahi hai. Pehle <strong>Office & Library</strong> se students add ya Excel import karein.</p>`;
 
+      const firstTeacher = db.teachers[0];
+      const profileBox = firstTeacher
+        ? `<div class="space-y-2 text-sm">
+            <input id="tName" value="${firstTeacher.name || ''}" class="w-full border rounded-lg px-3 py-2" placeholder="Full Name" />
+            <input id="tQual" value="${firstTeacher.qual || ''}" class="w-full border rounded-lg px-3 py-2" placeholder="Qualification" />
+            <input id="tSub" value="${firstTeacher.subjects || ''}" class="w-full border rounded-lg px-3 py-2" placeholder="Subjects" />
+            <textarea id="tMeet" maxlength="2000" rows="3" class="w-full border rounded-lg px-3 py-2" placeholder="Additional details (up to 2000 characters)">${firstTeacher.meet || ''}</textarea>
+            <button onclick="saveTeacherProfile()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2 rounded-lg">Save Profile</button>
+          </div>`
+        : `<p class="text-xs text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office & Library → + Add Teacher</strong> se pehle teachers add karein.</p>`;
+
       return `
         <h2 class="text-xl font-bold text-blue-950 mb-4">Teacher Panel — Attendance & Know Your Teachers Profile</h2>
         <div class="grid md:grid-cols-2 gap-6">
           <div class="bg-white rounded-2xl shadow-sm border p-4"><h3 class="font-bold text-blue-950 mb-3">Quick Attendance Marking</h3>${list}</div>
           <div class="bg-white rounded-2xl shadow-sm border p-4">
             <h3 class="font-bold text-blue-950 mb-3">Update My Profile (Visible to Students)</h3>
-            <div class="space-y-2 text-sm">
-              <input id="tName" value="${db.teachers[0].name}" class="w-full border rounded-lg px-3 py-2" placeholder="Full Name" />
-              <input id="tQual" value="${db.teachers[0].qual}" class="w-full border rounded-lg px-3 py-2" placeholder="Qualification" />
-              <input id="tSub" value="${db.teachers[0].subjects}" class="w-full border rounded-lg px-3 py-2" placeholder="Subjects" />
-              <textarea id="tMeet" maxlength="2000" rows="3" class="w-full border rounded-lg px-3 py-2" placeholder="Additional details (up to 2000 characters)">${db.teachers[0].meet || ''}</textarea>
-              <button onclick="saveTeacherProfile()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2 rounded-lg">Save Profile</button>
-            </div>
+            ${profileBox}
           </div>
         </div>`;
     }
@@ -776,6 +793,7 @@
     }
 
     function saveTeacherProfile() {
+      if (!db.teachers.length) return;
       db.teachers[0].name = document.getElementById('tName').value;
       db.teachers[0].qual = document.getElementById('tQual').value;
       db.teachers[0].subjects = document.getElementById('tSub').value;
@@ -786,8 +804,38 @@
     }
 
     // =========================================================
-    // OFFICE & LIBRARY DASHBOARD (CLEAN LIST TABLE VIEW)
+    // OFFICE & LIBRARY DASHBOARD (STUDENTS + TEACHERS LIST)
     // =========================================================
+    function buildStaffTeachersHtml() {
+      const sorted = getSortedTeachers();
+      if (!sorted.length) {
+        return `<tr><td colspan="6" class="p-6 text-center text-slate-500 text-sm">
+          Abhi koi teacher add nahi hua hai. Upar <strong>+ Add Teacher</strong> button se teachers add karein.
+        </td></tr>`;
+      }
+      return sorted.map(({ t, idx }) => `
+        <tr class="border-b hover:bg-amber-50/40 transition">
+          <td class="p-3 font-bold text-blue-950 whitespace-nowrap">${t.serial || '-'}</td>
+          <td class="p-3">${teacherAvatarHtml(t, 'w-10 h-10 text-sm')}</td>
+          <td class="p-3 font-semibold text-slate-800 whitespace-nowrap">${t.name}</td>
+          <td class="p-3 text-slate-600 text-xs">${t.dept || 'N/A'}${t.qual ? ' • ' + t.qual : ''}</td>
+          <td class="p-3 text-slate-600 text-xs">${t.subjects || 'N/A'}</td>
+          <td class="p-3 whitespace-nowrap">
+            <button onclick="deleteTeacher(${idx})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function deleteTeacher(idx) {
+      const t = db.teachers[idx];
+      if (!t) return;
+      if (!confirm(`Kya aap "${t.name}" ko faculty list se delete karna chahte hain?`)) return;
+      db.teachers.splice(idx, 1);
+      saveDB();
+      showToast(`🗑️ Teacher <strong>${t.name}</strong> delete ho gaye.`);
+      renderDashboard('staff');
+    }
+
     function renderStaff() {
       const f = window.staffFilter;
 
@@ -856,11 +904,12 @@
         <div id="teacherFormBox" class="hidden bg-white rounded-2xl shadow-sm border p-4 mb-6">
           <h3 class="font-bold text-blue-950 mb-3">Add New Teacher</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+            <input id="ntSerial" type="number" min="1" placeholder="Serial No. (e.g. 1, 2, 3)" class="border rounded-lg px-3 py-2" />
             <input id="ntName" placeholder="Teacher Name" class="border rounded-lg px-3 py-2" />
             <input id="ntDept" placeholder="Department" class="border rounded-lg px-3 py-2" />
             <input id="ntQual" placeholder="Qualification" class="border rounded-lg px-3 py-2" />
             <input id="ntExp" placeholder="Experience (e.g. 5 Years)" class="border rounded-lg px-3 py-2" />
-            <input id="ntSub" placeholder="Subjects Taught" class="border rounded-lg px-3 py-2 md:col-span-2" />
+            <input id="ntSub" placeholder="Subjects Taught" class="border rounded-lg px-3 py-2" />
             <div class="md:col-span-3">
               <textarea
                 id="ntMeet"
@@ -880,7 +929,8 @@
           <button onclick="addTeacher()" class="mt-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg">Save Teacher</button>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+        <!-- STUDENTS LIST TABLE -->
+        <div class="bg-white rounded-2xl shadow-sm border overflow-hidden mb-6">
           <div class="p-4 border-b font-bold text-blue-950 text-sm">
             Students List (Click any student to open full card)
           </div>
@@ -897,6 +947,29 @@
                 </tr>
               </thead>
               <tbody id="staffCardsGrid">${buildStaffCardsHtml()}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TEACHERS / FACULTY LIST TABLE (SORTED BY SERIAL NO.) -->
+        <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+          <div class="p-4 border-b flex items-center justify-between">
+            <span class="font-bold text-blue-950 text-sm">👨‍🏫 Teachers / Faculty List (${db.teachers.length})</span>
+            <span class="text-[11px] text-slate-500">Sorted by Serial No. (Seniority)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="p-3">Sr. No.</th>
+                  <th class="p-3">Photo</th>
+                  <th class="p-3">Teacher Name</th>
+                  <th class="p-3">Department / Qual.</th>
+                  <th class="p-3">Subjects</th>
+                  <th class="p-3">Action</th>
+                </tr>
+              </thead>
+              <tbody>${buildStaffTeachersHtml()}</tbody>
             </table>
           </div>
         </div>`;
@@ -1021,10 +1094,12 @@
 
     function addTeacher() {
       const name = document.getElementById('ntName').value.trim();
+      const serial = document.getElementById('ntSerial').value.trim();
       if (!name) return showToast('⚠️ Teacher Name zaroori hai.');
 
       const saveTeacherRecord = (photoData) => {
         db.teachers.push({
+          serial: serial ? Number(serial) : db.teachers.length + 1,
           name,
           dept: document.getElementById('ntDept').value.trim(),
           qual: document.getElementById('ntQual').value.trim(),
@@ -1034,16 +1109,8 @@
           photo: photoData || ''
         });
         saveDB();
-        showToast(`✅ Teacher <strong>${name}</strong> cloud par save ho gaye!`);
-        toggleForm('teacherFormBox');
-        document.getElementById('ntName').value = '';
-        document.getElementById('ntDept').value = '';
-        document.getElementById('ntQual').value = '';
-        document.getElementById('ntExp').value = '';
-        document.getElementById('ntSub').value = '';
-        document.getElementById('ntMeet').value = '';
-        document.getElementById('ntMeetCount').textContent = '0 / 2000';
-        document.getElementById('ntPhoto').value = '';
+        showToast(`✅ Teacher <strong>${name}</strong> (Sr. No. ${serial || db.teachers.length}) cloud par save ho gaye!`);
+        renderDashboard('staff');
       };
 
       const fileInput = document.getElementById('ntPhoto');
@@ -1185,16 +1252,20 @@
         ? db.students.find(x => String(x.roll).trim() === String(activeStudentRoll).trim())
         : db.students[0];
       const tt = db.timetable.map(t => `<div class="p-3 border-b flex justify-between items-center"><div><p class="font-bold text-sm text-blue-950">${t.subject}</p><p class="text-xs text-slate-500">${t.time} • ${t.teacher} • Room ${t.room}</p></div><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status==='Live Now'?'bg-green-100 text-green-700':'bg-slate-100 text-slate-600'}">${t.status}</span></div>`).join('');
-      const dir = db.teachers.map(t => `
-        <div class="p-3 bg-slate-50 border rounded-xl flex items-start gap-3">
-          ${teacherAvatarHtml(t, 'w-12 h-12 text-base')}
-          <div class="min-w-0">
-            <p class="font-bold text-sm text-blue-950">${t.name}</p>
-            <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
-            <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
-            ${t.meet ? `<p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap break-words">${t.meet}</p>` : ''}
-          </div>
-        </div>`).join('');
+      const sortedTeachers = getSortedTeachers();
+      const dir = sortedTeachers.length
+        ? sortedTeachers.map(({ t }) => `
+          <div class="p-3 bg-slate-50 border rounded-xl flex items-start gap-3">
+            ${teacherAvatarHtml(t, 'w-12 h-12 text-base')}
+            <div class="min-w-0">
+              ${t.serial ? `<span class="inline-block text-[10px] font-bold bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full mb-1">Sr. No. ${t.serial}</span>` : ''}
+              <p class="font-bold text-sm text-blue-950">${t.name}</p>
+              <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
+              <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
+              ${t.meet ? `<p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap break-words">${t.meet}</p>` : ''}
+            </div>
+          </div>`).join('')
+        : `<p class="text-xs text-slate-500">Abhi koi teacher add nahi hua hai.</p>`;
 
       if (!s) {
         return `
