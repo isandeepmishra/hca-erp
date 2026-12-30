@@ -196,14 +196,9 @@
 
     function openLogin(role) {
       db.currentRole = role;
-      db.generatedPin = null;
-      document.getElementById('loginTitle').textContent = roleMeta[role].label;
-      document.getElementById('loginIdLabel').textContent = roleMeta[role].idLabel;
-      document.getElementById('loginIdInput').placeholder = role === 'student' ? 'e.g. 240112' : 'e.g. 9876543210';
-      document.getElementById('demoHint').innerHTML = roleMeta[role].hint + ' • Click <strong>Send PIN</strong> to generate.';
-      document.getElementById('loginIdInput').value = '';
-      document.getElementById('loginPinInput').value = '';
-      document.getElementById('loginModal').classList.remove('hidden');
+      document.getElementById('welcomeScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      switchRoleDirect(role);
     }
 
     function closeLogin() {
