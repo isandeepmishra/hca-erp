@@ -67,7 +67,7 @@
     </div>
   </div>
 
-  <!-- STUDENT 360° DETAIL MODAL (PRINCIPAL VIEW) -->
+  <!-- STUDENT 360° DETAIL MODAL (PRINCIPAL & OFFICE VIEW) -->
   <div id="studentDetailModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeStudentModal()">
     <div id="studentDetailContent" class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 fade-in"></div>
   </div>
@@ -551,10 +551,16 @@
           <div><h4 class="text-xs font-bold uppercase text-blue-950 mb-1.5">Remarks</h4><ul class="space-y-1">${remarksHtml}</ul></div>
         </div>
 
-        <div class="flex flex-wrap justify-end gap-2 pt-3 border-t">
-          ${s.phone ? `<a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Student</a>` : ''}
-          ${s.parentPhone ? `<a target="_blank" href="${waLink(s.parentPhone, `Respected Parent, update for ${s.name} (Roll ${s.roll}): Attendance ${pct}%, Pending Fee Rs.${bal}. - Hindu College, Amritsar`)}" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Parent</a>` : ''}
-          <button onclick="closeStudentModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-4 py-2 rounded-xl">Close</button>
+        <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t">
+          <div class="flex flex-wrap gap-2">
+            ${bal > 0 ? `<button onclick="clearFee(${idx}); openStudentModal(${idx});" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">Mark Fee Paid</button>` : ''}
+            <button onclick="issueBook(${idx}); openStudentModal(${idx});" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl">+ Issue Book</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${s.phone ? `<a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Student</a>` : ''}
+            ${s.parentPhone ? `<a target="_blank" href="${waLink(s.parentPhone, `Respected Parent, update for ${s.name} (Roll ${s.roll}): Attendance ${pct}%, Pending Fee Rs.${bal}. - Hindu College, Amritsar`)}" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Parent</a>` : ''}
+            <button onclick="closeStudentModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-4 py-2 rounded-xl">Close</button>
+          </div>
         </div>
       `;
       document.getElementById('studentDetailModal').classList.remove('hidden');
@@ -611,7 +617,7 @@
     }
 
     // =========================================================
-    // OFFICE & LIBRARY DASHBOARD
+    // OFFICE & LIBRARY DASHBOARD (CLEAN LIST TABLE VIEW)
     // =========================================================
     function renderStaff() {
       const f = window.staffFilter;
@@ -691,7 +697,26 @@
           <button onclick="addTeacher()" class="mt-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg">Save Teacher</button>
         </div>
 
-        <div id="staffCardsGrid" class="grid md:grid-cols-3 gap-4">${buildStaffCardsHtml()}</div>`;
+        <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+          <div class="p-4 border-b font-bold text-blue-950 text-sm">
+            Students List (Click any student to open full card)
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="p-3">Roll No.</th>
+                  <th class="p-3">Student Name</th>
+                  <th class="p-3">Father Name</th>
+                  <th class="p-3">Mother Name</th>
+                  <th class="p-3">Class / Term</th>
+                  <th class="p-3">WhatsApp</th>
+                </tr>
+              </thead>
+              <tbody id="staffCardsGrid">${buildStaffCardsHtml()}</tbody>
+            </table>
+          </div>
+        </div>`;
     }
 
     function buildStaffCardsHtml() {
@@ -715,40 +740,29 @@
       }, 0);
 
       if (db.students.length === 0) {
-        return `<div class="md:col-span-3 bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">
-          Abhi koi student record nahi hai. Upar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> button se data add karein — data cloud (Firebase) par live save hoga.
-        </div>`;
+        return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">
+          Abhi koi student record nahi hai. Upar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> button se data add karein.
+        </td></tr>`;
       }
       if (filtered.length === 0) {
-        return `<div class="md:col-span-3 bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">
+        return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">
           Is filter ya Roll No. se koi student nahi mila.
-        </div>`;
+        </td></tr>`;
       }
 
-      return filtered.map(({ s, i }) => {
-        const bal = (s.totalFee || 0) - (s.paidFee || 0);
-        const bText = s.books && s.books.length ? s.books.map(b => `${b.title} (Due: ${b.due}${b.fine ? ', Fine ₹'+b.fine : ''})`).join('<br>') : 'No book issued';
-        const avatar = s.photo ? `<img src="${s.photo}" class="w-10 h-10 rounded-full object-cover border">` : `<div class="w-10 h-10 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold text-xs">${(s.name || '?')[0]}</div>`;
-        const fullAddress = [s.address1, s.address2, s.address3].filter(Boolean).join(', ') || 'N/A';
-        return `<div class="bg-white rounded-2xl shadow-sm border p-4 space-y-1.5">
-          <div class="flex items-center justify-between gap-2 pb-1 border-b">
-            <div class="flex items-center gap-2">${avatar}<div><strong class="text-sm block">${s.roll} - ${s.name}</strong><span class="text-[11px] text-slate-500">${s.course} • ${s.terms || ''}</span></div></div>
-            <span class="text-xs font-bold ${bal>0?'text-red-600':'text-green-700'}">Bal: ₹${bal}</span>
-          </div>
-          <p class="text-xs text-slate-600"><strong>Father:</strong> ${s.father || 'N/A'} | <strong>Mother:</strong> ${s.mother || 'N/A'}</p>
-          <p class="text-xs text-slate-600"><strong>Sex:</strong> ${s.sex || 'N/A'} | <strong>Category:</strong> ${s.category || 'N/A'}</p>
-          <p class="text-xs text-slate-600"><strong>Phone:</strong> ${s.phone || 'N/A'} | <strong>Parent Ph:</strong> ${s.parentPhone || 'N/A'}</p>
-          <p class="text-xs text-blue-900"><strong>Login PIN:</strong> <span class="bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded">${s.pin || '----'}</span></p>
-          <p class="text-xs text-slate-600"><strong>Address:</strong> ${fullAddress}</p>
-          <p class="text-xs text-slate-600"><strong>Document:</strong> ${s.docStatus}</p>
-          <p class="text-xs text-slate-600"><strong>Library:</strong> ${bText}</p>
-          <div class="flex flex-wrap gap-2 pt-2">
-            ${bal > 0 ? `<button onclick="clearFee(${i})" class="bg-blue-900 text-white text-xs px-2.5 py-1.5 rounded-lg">Mark Fee Paid</button>` : ''}
-            <button onclick="issueBook(${i})" class="bg-amber-500 text-slate-950 font-semibold text-xs px-2.5 py-1.5 rounded-lg">+ Issue Book</button>
-            <a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 text-white text-xs px-2.5 py-1.5 rounded-lg">WhatsApp</a>
-          </div>
-        </div>`;
-      }).join('');
+      return filtered.map(({ s, i }) => `
+        <tr onclick="openStudentModal(${i})" class="border-b hover:bg-blue-50/70 cursor-pointer transition">
+          <td class="p-3 font-bold text-blue-950 whitespace-nowrap">${s.roll}</td>
+          <td class="p-3 font-semibold text-slate-800 whitespace-nowrap">${s.name}</td>
+          <td class="p-3 text-slate-600 whitespace-nowrap">${s.father || 'N/A'}</td>
+          <td class="p-3 text-slate-600 whitespace-nowrap">${s.mother || 'N/A'}</td>
+          <td class="p-3 text-xs text-slate-700 whitespace-nowrap"><strong>${s.course || 'N/A'}</strong> • ${s.terms || ''}</td>
+          <td class="p-3 whitespace-nowrap" onclick="event.stopPropagation()">
+            <a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg inline-block">
+              WhatsApp
+            </a>
+          </td>
+        </tr>`).join('');
     }
 
     function applyStaffFilter(key, val) {
@@ -948,7 +962,7 @@
       db.students[i].paidFee = db.students[i].totalFee;
       saveDB();
       showToast(`✅ Fees cleared for <strong>${db.students[i].name}</strong>`);
-      renderDashboard('staff');
+      if (db.currentRole) renderDashboard(db.currentRole);
     }
 
     function issueBook(i) {
@@ -956,7 +970,7 @@
       db.students[i].books.push({ title: 'Data Structures & Alg.', due: '2027-01-20', fine: 0 });
       saveDB();
       showToast(`📚 Book issued to <strong>${db.students[i].name}</strong>`);
-      renderDashboard('staff');
+      if (db.currentRole) renderDashboard(db.currentRole);
     }
 
     // =========================================================
