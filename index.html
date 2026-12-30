@@ -26,7 +26,7 @@
   <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-amber-400/50 text-sm"></div>
 
   <!-- ========================================================= -->
-  <!-- PIN LOGIN MODAL (SECURITY PIN: 9530)                      -->
+  <!-- LOGIN MODAL (STAFF PIN: 9530 | STUDENT: ROLL NO + PIN)    -->
   <!-- ========================================================= -->
   <div id="pinModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closePinModal()">
     <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 fade-in">
@@ -38,6 +38,15 @@
         <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
       </div>
       <div class="space-y-4">
+        <div id="rollNoGroup" class="hidden">
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Student Roll No.</label>
+          <input
+            id="loginRollInput"
+            type="text"
+            placeholder="e.g. 23249003"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-blue-900 focus:outline-none"
+          />
+        </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1.5">4-Digit Security PIN</label>
           <input
@@ -104,7 +113,7 @@
         <button onclick="openLogin('student')" class="bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/20 rounded-2xl p-4 transition duration-200 flex flex-col items-center gap-2">
           <span class="text-3xl">🎓</span>
           <span class="font-bold text-sm">Student</span>
-          <span class="text-[11px] opacity-80">Timetable, Fees & Docs</span>
+          <span class="text-[11px] opacity-80">Roll No. + PIN Login</span>
         </button>
       </div>
     </div>
@@ -152,11 +161,10 @@
   <!-- 3. APPLICATION DATA & FIREBASE CLOUD LOGIC                -->
   <!-- ========================================================= -->
   <script>
-    // Global Access PIN for all panels
     const ACCESS_PIN = '9530';
     let pendingRole = null;
+    let activeStudentRoll = null;
 
-    // Your Firebase Configuration
     const firebaseConfig = {
       apiKey: "AIzaSyDf-InYnK7TzlIB3z0m5zAvDss2tvunT2U",
       authDomain: "hca-erp.firebaseapp.com",
@@ -177,7 +185,6 @@
       student: 'Student Login'
     };
 
-    // Database
     const db = {
       currentRole: null,
       students: [],
@@ -194,6 +201,21 @@
     };
 
     const DB_KEY = 'hca_erp_permanent_data_v1';
+
+    function generateRandomPin() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function ensureStudentPins() {
+      let changed = false;
+      db.students.forEach(s => {
+        if (!s.pin || String(s.pin).trim().length !== 4) {
+          s.pin = generateRandomPin();
+          changed = true;
+        }
+      });
+      if (changed) saveDB();
+    }
 
     function setCloudStatus(text) {
       const el = document.getElementById('cloudStatus');
@@ -245,6 +267,7 @@
         if (Array.isArray(data.timetable)) db.timetable = data.timetable;
         try { localStorage.setItem(DB_KEY, JSON.stringify(data)); } catch (e) {}
         setCloudStatus('☁️ Live Synced');
+        ensureStudentPins();
         if (db.currentRole) renderDashboard(db.currentRole);
       } else {
         setCloudStatus('☁️ Cloud Ready');
@@ -254,7 +277,6 @@
       setCloudStatus('⚠️ Local Only');
     });
 
-    // Filter states
     window.staffFilter = window.staffFilter || { search: '', cls: '', term: '' };
     window.principalFilter = window.principalFilter || { search: '', cls: '', term: '' };
 
@@ -265,15 +287,23 @@
       setTimeout(() => t.classList.add('hidden'), 4500);
     }
 
-    // PIN Gatekeeper
     function openLogin(role) {
       pendingRole = role;
       document.getElementById('pinModalTitle').textContent = roleTitles[role] || 'Enter Access PIN';
       document.getElementById('pinInput').value = '';
+      document.getElementById('loginRollInput').value = '';
       document.getElementById('pinError').classList.add('hidden');
+
+      const rollGroup = document.getElementById('rollNoGroup');
+      if (role === 'student') {
+        rollGroup.classList.remove('hidden');
+        setTimeout(() => document.getElementById('loginRollInput').focus(), 100);
+      } else {
+        rollGroup.classList.add('hidden');
+        setTimeout(() => document.getElementById('pinInput').focus(), 100);
+      }
+
       document.getElementById('pinModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('pinInput').focus(), 100);
-      // Keep switcher aligned with current role until unlocked
       if (db.currentRole) document.getElementById('roleSwitcher').value = db.currentRole;
     }
 
@@ -283,14 +313,32 @@
     }
 
     function verifyPin() {
-      const entered = document.getElementById('pinInput').value.trim();
-      if (entered !== ACCESS_PIN) {
-        document.getElementById('pinError').classList.remove('hidden');
-        document.getElementById('pinInput').value = '';
-        document.getElementById('pinInput').focus();
-        return;
-      }
+      const enteredPin = document.getElementById('pinInput').value.trim();
       const roleToOpen = pendingRole || 'principal';
+
+      if (roleToOpen === 'student') {
+        const enteredRoll = document.getElementById('loginRollInput').value.trim();
+        const student = db.students.find(s => String(s.roll).trim() === enteredRoll && String(s.pin).trim() === enteredPin);
+        if (!student) {
+          const err = document.getElementById('pinError');
+          err.textContent = '❌ Galat Roll No. ya PIN! Office se check karein.';
+          err.classList.remove('hidden');
+          document.getElementById('pinInput').value = '';
+          return;
+        }
+        activeStudentRoll = student.roll;
+      } else {
+        if (enteredPin !== ACCESS_PIN) {
+          const err = document.getElementById('pinError');
+          err.textContent = '❌ Galat PIN! Dobara koshish karein.';
+          err.classList.remove('hidden');
+          document.getElementById('pinInput').value = '';
+          document.getElementById('pinInput').focus();
+          return;
+        }
+        activeStudentRoll = null;
+      }
+
       closePinModal();
       document.getElementById('welcomeScreen').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
@@ -299,6 +347,7 @@
 
     function logout() {
       db.currentRole = null;
+      activeStudentRoll = null;
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('welcomeScreen').classList.remove('hidden');
     }
@@ -420,12 +469,12 @@
         const bal = (s.totalFee || 0) - (s.paidFee || 0);
         const avatar = s.photo ? `<img src="${s.photo}" class="w-9 h-9 rounded-full object-cover border">` : `<div class="w-9 h-9 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold text-xs">${(s.name || '?')[0]}</div>`;
         return `<tr onclick="openStudentModal(${i})" class="border-b hover:bg-blue-50/70 cursor-pointer transition">
-          <td class="p-3"><div class="flex items-center gap-2">${avatar}<div><div class="font-semibold text-blue-950">${s.roll} - ${s.name}</div><div class="text-xs text-slate-500">${s.course} • ${s.terms || ''} • ${s.category || ''}</div></div></div></td>
+          <td class="p-3"><div class="flex items-center gap-2">${avatar}<div><div class="font-semibold text-blue-950">${s.roll} - ${s.name}</div><div class="text-xs text-slate-500">${s.course} • ${s.terms || ''} • PIN: <strong class="text-amber-700">${s.pin || '----'}</strong></div></div></div></td>
           <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-bold ${pct < 75 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${pct}% (${s.attended}/${s.totalLectures})</span></td>
           <td class="p-3 font-semibold">${s.sgpa}</td>
           <td class="p-3 font-bold ${bal > 0 ? 'text-red-600' : 'text-green-700'}">₹${bal.toLocaleString()}</td>
           <td class="p-3 text-xs">${s.books ? s.books.length : 0} Book(s) • ${s.docStatus}</td>
-          <td class="p-3" onclick="event.stopPropagation()"><a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar update: Attendance ${pct}%, Pending Fee Rs.${bal}.`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg inline-block">WhatsApp</a></td>
+          <td class="p-3" onclick="event.stopPropagation()"><a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg inline-block">WhatsApp</a></td>
         </tr>`;
       }).join('');
     }
@@ -467,7 +516,10 @@
           <div class="flex items-center gap-4">
             ${avatar}
             <div>
-              <span class="text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">ROLLNO: ${s.roll}</span>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">ROLLNO: ${s.roll}</span>
+                <span class="text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-900">PIN: ${s.pin || '----'}</span>
+              </div>
               <h3 class="text-xl font-extrabold text-blue-950 mt-1">${s.name}</h3>
               <p class="text-xs text-slate-500">${s.course || 'N/A'} • ${s.terms || 'N/A'}</p>
             </div>
@@ -500,7 +552,7 @@
         </div>
 
         <div class="flex flex-wrap justify-end gap-2 pt-3 border-t">
-          ${s.phone ? `<a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar update: Attendance ${pct}%, Pending Fee Rs.${bal}, Document: ${s.docStatus}.`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Student</a>` : ''}
+          ${s.phone ? `<a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Student</a>` : ''}
           ${s.parentPhone ? `<a target="_blank" href="${waLink(s.parentPhone, `Respected Parent, update for ${s.name} (Roll ${s.roll}): Attendance ${pct}%, Pending Fee Rs.${bal}. - Hindu College, Amritsar`)}" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Parent</a>` : ''}
           <button onclick="closeStudentModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-4 py-2 rounded-xl">Close</button>
         </div>
@@ -686,13 +738,14 @@
           <p class="text-xs text-slate-600"><strong>Father:</strong> ${s.father || 'N/A'} | <strong>Mother:</strong> ${s.mother || 'N/A'}</p>
           <p class="text-xs text-slate-600"><strong>Sex:</strong> ${s.sex || 'N/A'} | <strong>Category:</strong> ${s.category || 'N/A'}</p>
           <p class="text-xs text-slate-600"><strong>Phone:</strong> ${s.phone || 'N/A'} | <strong>Parent Ph:</strong> ${s.parentPhone || 'N/A'}</p>
+          <p class="text-xs text-blue-900"><strong>Login PIN:</strong> <span class="bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded">${s.pin || '----'}</span></p>
           <p class="text-xs text-slate-600"><strong>Address:</strong> ${fullAddress}</p>
           <p class="text-xs text-slate-600"><strong>Document:</strong> ${s.docStatus}</p>
           <p class="text-xs text-slate-600"><strong>Library:</strong> ${bText}</p>
           <div class="flex flex-wrap gap-2 pt-2">
             ${bal > 0 ? `<button onclick="clearFee(${i})" class="bg-blue-900 text-white text-xs px-2.5 py-1.5 rounded-lg">Mark Fee Paid</button>` : ''}
             <button onclick="issueBook(${i})" class="bg-amber-500 text-slate-950 font-semibold text-xs px-2.5 py-1.5 rounded-lg">+ Issue Book</button>
-            <a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, reminder from Hindu College Amritsar Office: Doc status '${s.docStatus}', Pending fee Rs.${bal}.`)}" class="bg-green-600 text-white text-xs px-2.5 py-1.5 rounded-lg">WhatsApp</a>
+            <a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 text-white text-xs px-2.5 py-1.5 rounded-lg">WhatsApp</a>
           </div>
         </div>`;
       }).join('');
@@ -723,11 +776,17 @@
       const name = document.getElementById('sName').value.trim();
       if (!roll || !name) return showToast('⚠️ ROLLNO aur STUDENT NAME zaroori hain.');
 
+      if (db.students.some(s => String(s.roll).trim() === roll)) {
+        return showToast(`⚠️ Roll No. <strong>${roll}</strong> pehle se exist karta hai.`);
+      }
+
       const fileInput = document.getElementById('sPhoto');
       const saveRecord = (photoData) => {
+        const pin = generateRandomPin();
         db.students.unshift({
           roll,
           name,
+          pin,
           father: document.getElementById('sFather').value.trim(),
           mother: document.getElementById('sMother').value.trim(),
           sex: document.getElementById('sSex').value.trim(),
@@ -750,7 +809,7 @@
           remarks: []
         });
         saveDB();
-        showToast(`✅ Student <strong>${name}</strong> (ROLLNO: ${roll}) cloud par save ho gaya!`);
+        showToast(`✅ Student <strong>${name}</strong> saved! Login PIN: <strong>${pin}</strong>`);
         renderDashboard('staff');
       };
 
@@ -809,14 +868,20 @@
         };
 
         let added = 0;
+        let skipped = 0;
         for (let i = headerIdx + 1; i < rawRows.length; i++) {
           const row = rawRows[i];
           const roll = getVal(row, ['rollno', 'roll', 'rollnumber', 'univrollno']);
           const name = getVal(row, ['studentname', 'name', 'studentsname']);
           if (roll && name) {
+            if (db.students.some(s => String(s.roll).trim() === roll)) {
+              skipped++;
+              continue;
+            }
             db.students.push({
               roll,
               name,
+              pin: generateRandomPin(),
               father: getVal(row, ['fathername', 'father', 'fname']),
               mother: getVal(row, ['mothername', 'mother', 'mname']),
               sex: getVal(row, ['sex', 'gender']),
@@ -842,11 +907,11 @@
           }
         }
 
-        if (added === 0) {
+        if (added === 0 && skipped === 0) {
           showToast(`⚠️ 0 students imported. Detected headers: <strong>${rawRows[headerIdx].slice(0, 5).join(', ')}</strong>`);
         } else {
           saveDB();
-          showToast(`✅ Excel se <strong>${added} students</strong> cloud (Firebase) par save ho gaye!`);
+          showToast(`✅ <strong>${added} new students</strong> added (${skipped} duplicates skipped).`);
         }
         renderDashboard('staff');
         event.target.value = '';
@@ -858,6 +923,7 @@
       const exportData = db.students.map(s => ({
         'ROLLNO': s.roll,
         'STUDENT NAME': s.name,
+        'Login PIN': s.pin || '',
         'FATHER NAME': s.father || '',
         'MOTHER NAME': s.mother || '',
         'SEX': s.sex || '',
@@ -897,7 +963,9 @@
     // STUDENT DASHBOARD
     // =========================================================
     function renderStudent() {
-      const s = db.students[0];
+      const s = activeStudentRoll
+        ? db.students.find(x => String(x.roll).trim() === String(activeStudentRoll).trim())
+        : db.students[0];
       const tt = db.timetable.map(t => `<div class="p-3 border-b flex justify-between items-center"><div><p class="font-bold text-sm text-blue-950">${t.subject}</p><p class="text-xs text-slate-500">${t.time} • ${t.teacher} • Room ${t.room}</p></div><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status==='Live Now'?'bg-green-100 text-green-700':'bg-slate-100 text-slate-600'}">${t.status}</span></div>`).join('');
       const dir = db.teachers.map(t => `<div class="p-3 bg-slate-50 rounded-xl border"><p class="font-bold text-sm text-blue-950">${t.name}</p><p class="text-xs text-slate-600">${t.dept} • ${t.qual} (${t.exp})</p><p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects}</p><p class="text-xs text-amber-700"><strong>Meet:</strong> ${t.meet}</p></div>`).join('');
 
@@ -929,7 +997,6 @@
         </div>`;
     }
 
-    // Register Service Worker for PWA
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
