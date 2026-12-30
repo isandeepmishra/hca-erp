@@ -256,7 +256,6 @@
       currentRole: null,
       students: [],
       teachers: [
-        { name: 'Dr. Rakesh Kumar', dept: 'Principal', qual: 'Principal, Hindu College, Amritsar', exp: '', subjects: 'Administration & Academics', meet: '10:00 AM - 1:00 PM (Principal Office)', photo: '', isPrincipal: true },
         { name: 'Dr. Sunita Sharma', dept: 'Computer Science', qual: 'Ph.D., M.Tech', exp: '12 Years', subjects: 'OS, DBMS', meet: '12:30 PM - 1:30 PM (Room 12)', photo: '' },
         { name: 'Prof. Rajesh Verma', dept: 'Computer Science', qual: 'M.Sc., NET', exp: '8 Years', subjects: 'Data Structures, C++', meet: '1:00 PM - 2:00 PM (Lab 2)', photo: '' },
         { name: 'Dr. Anil Khanna', dept: 'Commerce', qual: 'Ph.D., M.Com', exp: '15 Years', subjects: 'Corporate Accounting', meet: '11:30 AM - 12:30 PM (Room 5)', photo: '' }
@@ -290,17 +289,15 @@
     }
 
     function openFacultyModal() {
-      const sorted = [...db.teachers].sort((a, b) => (b.isPrincipal ? 1 : 0) - (a.isPrincipal ? 1 : 0));
       const list = document.getElementById('publicFacultyList');
-      list.innerHTML = sorted.map(t => `
-        <div class="p-3.5 ${t.isPrincipal ? 'sm:col-span-2 bg-amber-50 border-amber-400 border-2' : 'bg-slate-50 border-slate-200 border'} rounded-xl flex items-start gap-3">
-          ${teacherAvatarHtml(t, t.isPrincipal ? 'w-16 h-16 text-xl' : 'w-14 h-14 text-lg')}
+      list.innerHTML = db.teachers.map(t => `
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-start gap-3">
+          ${teacherAvatarHtml(t, 'w-14 h-14 text-lg')}
           <div class="min-w-0">
-            ${t.isPrincipal ? `<span class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-blue-950 text-amber-300 px-2 py-0.5 rounded-full mb-1">Principal</span>` : ''}
-            <p class="font-bold ${t.isPrincipal ? 'text-base' : 'text-sm'} text-blue-950">${t.name}</p>
+            <p class="font-bold text-sm text-blue-950">${t.name}</p>
             <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
-            <p class="text-xs text-slate-700 mt-1"><strong>Subjects / Role:</strong> ${t.subjects}</p>
-            <p class="text-xs text-amber-700 mt-0.5"><strong>Meeting Time:</strong> ${t.meet}</p>
+            <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
+            ${t.meet ? `<p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap break-words">${t.meet}</p>` : ''}
           </div>
         </div>`).join('');
       document.getElementById('facultyModal').classList.remove('hidden');
@@ -742,7 +739,7 @@
     }
 
     // =========================================================
-    // TEACHER DASHBOARD
+    // TEACHER DASHBOARD (WITHOUT PRINCIPAL PHOTO UPLOAD)
     // =========================================================
     function renderTeacher() {
       const list = db.students.length
@@ -758,19 +755,12 @@
         <div class="grid md:grid-cols-2 gap-6">
           <div class="bg-white rounded-2xl shadow-sm border p-4"><h3 class="font-bold text-blue-950 mb-3">Quick Attendance Marking</h3>${list}</div>
           <div class="bg-white rounded-2xl shadow-sm border p-4">
-            <h3 class="font-bold text-blue-950 mb-3">Update Principal / My Profile (Visible to Students)</h3>
-            <div class="flex items-center gap-3 mb-3">
-              ${teacherAvatarHtml(db.teachers[0], 'w-14 h-14 text-lg')}
-              <div class="text-xs text-slate-500">
-                <p class="font-semibold text-slate-700">Profile Photo</p>
-                <input id="tPhoto" type="file" accept="image/*" class="mt-1 text-xs" />
-              </div>
-            </div>
+            <h3 class="font-bold text-blue-950 mb-3">Update My Profile (Visible to Students)</h3>
             <div class="space-y-2 text-sm">
               <input id="tName" value="${db.teachers[0].name}" class="w-full border rounded-lg px-3 py-2" placeholder="Full Name" />
               <input id="tQual" value="${db.teachers[0].qual}" class="w-full border rounded-lg px-3 py-2" placeholder="Qualification" />
               <input id="tSub" value="${db.teachers[0].subjects}" class="w-full border rounded-lg px-3 py-2" placeholder="Subjects" />
-              <input id="tMeet" value="${db.teachers[0].meet}" class="w-full border rounded-lg px-3 py-2" placeholder="Meeting Hours & Room" />
+              <textarea id="tMeet" maxlength="2000" rows="3" class="w-full border rounded-lg px-3 py-2" placeholder="Additional details (up to 2000 characters)">${db.teachers[0].meet || ''}</textarea>
               <button onclick="saveTeacherProfile()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2 rounded-lg">Save Profile</button>
             </div>
           </div>
@@ -786,25 +776,13 @@
     }
 
     function saveTeacherProfile() {
-      const updateFields = (photoData) => {
-        db.teachers[0].name = document.getElementById('tName').value;
-        db.teachers[0].qual = document.getElementById('tQual').value;
-        db.teachers[0].subjects = document.getElementById('tSub').value;
-        db.teachers[0].meet = document.getElementById('tMeet').value;
-        if (photoData) db.teachers[0].photo = photoData;
-        saveDB();
-        showToast('✅ Profile & photo updated and synced to cloud!');
-        renderDashboard('teacher');
-      };
-
-      const fileInput = document.getElementById('tPhoto');
-      if (fileInput && fileInput.files && fileInput.files[0]) {
-        const reader = new FileReader();
-        reader.onload = (e) => updateFields(e.target.result);
-        reader.readAsDataURL(fileInput.files[0]);
-      } else {
-        updateFields('');
-      }
+      db.teachers[0].name = document.getElementById('tName').value;
+      db.teachers[0].qual = document.getElementById('tQual').value;
+      db.teachers[0].subjects = document.getElementById('tSub').value;
+      db.teachers[0].meet = document.getElementById('tMeet').value;
+      saveDB();
+      showToast('✅ Teacher profile updated & synced to cloud!');
+      renderDashboard('teacher');
     }
 
     // =========================================================
@@ -882,8 +860,18 @@
             <input id="ntDept" placeholder="Department" class="border rounded-lg px-3 py-2" />
             <input id="ntQual" placeholder="Qualification" class="border rounded-lg px-3 py-2" />
             <input id="ntExp" placeholder="Experience (e.g. 5 Years)" class="border rounded-lg px-3 py-2" />
-            <input id="ntSub" placeholder="Subjects Taught" class="border rounded-lg px-3 py-2" />
-            <input id="ntMeet" placeholder="Meeting Time & Room" class="border rounded-lg px-3 py-2" />
+            <input id="ntSub" placeholder="Subjects Taught" class="border rounded-lg px-3 py-2 md:col-span-2" />
+            <div class="md:col-span-3">
+              <textarea
+                id="ntMeet"
+                maxlength="2000"
+                rows="4"
+                oninput="document.getElementById('ntMeetCount').textContent = this.value.length + ' / 2000'"
+                placeholder=""
+                class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-900 focus:outline-none"
+              ></textarea>
+              <p id="ntMeetCount" class="text-[11px] text-slate-400 text-right mt-0.5">0 / 2000</p>
+            </div>
             <div class="md:col-span-3 flex flex-wrap items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2">
               <label for="ntPhoto" class="text-xs font-semibold text-slate-700">Teacher Photo (Optional):</label>
               <input id="ntPhoto" type="file" accept="image/*" class="text-xs" />
@@ -1054,6 +1042,7 @@
         document.getElementById('ntExp').value = '';
         document.getElementById('ntSub').value = '';
         document.getElementById('ntMeet').value = '';
+        document.getElementById('ntMeetCount').textContent = '0 / 2000';
         document.getElementById('ntPhoto').value = '';
       };
 
@@ -1196,16 +1185,14 @@
         ? db.students.find(x => String(x.roll).trim() === String(activeStudentRoll).trim())
         : db.students[0];
       const tt = db.timetable.map(t => `<div class="p-3 border-b flex justify-between items-center"><div><p class="font-bold text-sm text-blue-950">${t.subject}</p><p class="text-xs text-slate-500">${t.time} • ${t.teacher} • Room ${t.room}</p></div><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status==='Live Now'?'bg-green-100 text-green-700':'bg-slate-100 text-slate-600'}">${t.status}</span></div>`).join('');
-      const sortedTeachers = [...db.teachers].sort((a, b) => (b.isPrincipal ? 1 : 0) - (a.isPrincipal ? 1 : 0));
-      const dir = sortedTeachers.map(t => `
-        <div class="p-3 ${t.isPrincipal ? 'bg-amber-50 border-amber-400 border-2' : 'bg-slate-50 border'} rounded-xl flex items-start gap-3">
-          ${teacherAvatarHtml(t, t.isPrincipal ? 'w-14 h-14 text-lg' : 'w-12 h-12 text-base')}
-          <div>
-            ${t.isPrincipal ? `<span class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-blue-950 text-amber-300 px-2 py-0.5 rounded-full mb-1">Principal</span>` : ''}
+      const dir = db.teachers.map(t => `
+        <div class="p-3 bg-slate-50 border rounded-xl flex items-start gap-3">
+          ${teacherAvatarHtml(t, 'w-12 h-12 text-base')}
+          <div class="min-w-0">
             <p class="font-bold text-sm text-blue-950">${t.name}</p>
             <p class="text-xs text-slate-600">${t.dept}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
-            <p class="text-xs text-slate-700 mt-1"><strong>Subjects / Role:</strong> ${t.subjects}</p>
-            <p class="text-xs text-amber-700"><strong>Meet:</strong> ${t.meet}</p>
+            <p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
+            ${t.meet ? `<p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap break-words">${t.meet}</p>` : ''}
           </div>
         </div>`).join('');
 
