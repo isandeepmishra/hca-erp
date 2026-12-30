@@ -18,12 +18,31 @@
     .sanskrit { font-family: 'Noto Sans Devanagari', sans-serif; }
     .fade-in { animation: fadeIn 0.35s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+    .animate-marquee { display: inline-block; white-space: nowrap; animation: marquee 18s linear infinite; }
+    .animate-marquee:hover { animation-play-state: paused; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
   <!-- TOAST NOTIFICATION -->
   <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-amber-400/50 text-sm"></div>
+
+  <!-- ========================================================= -->
+  <!-- PUBLIC FACULTY DIRECTORY MODAL (NO LOGIN REQUIRED)        -->
+  <!-- ========================================================= -->
+  <div id="facultyModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeFacultyModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 fade-in">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <div>
+          <h2 class="text-xl font-bold text-blue-950">👨‍🏫 Know Your Teachers</h2>
+          <p class="text-xs text-slate-500">Hindu College, Amritsar • Public Faculty Directory</p>
+        </div>
+        <button onclick="closeFacultyModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
+      </div>
+      <div id="publicFacultyList" class="grid sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
 
   <!-- ========================================================= -->
   <!-- LOGIN MODAL (STAFF PIN: 9530 | STUDENT: ROLL NO + PIN)    -->
@@ -73,15 +92,23 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- 1. WELCOME / SPLASH SCREEN                                -->
+  <!-- 1. WELCOME / PUBLIC HOME SCREEN                           -->
   <!-- ========================================================= -->
-  <div id="welcomeScreen" class="flex-1 flex flex-col items-center justify-between bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white px-4 py-8">
-    <div class="w-full max-w-4xl flex flex-col items-center text-center my-auto fade-in">
+  <div id="welcomeScreen" class="flex-1 flex flex-col justify-between bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white">
+
+    <!-- LIVE NOTICE TICKER (NO LOGIN REQUIRED) -->
+    <div id="homeNoticeTicker" class="hidden bg-amber-400 text-slate-950 text-xs font-bold py-2 px-4 overflow-hidden shadow">
+      <div class="animate-marquee">
+        <span id="homeNoticeText"></span>
+      </div>
+    </div>
+
+    <div class="w-full max-w-5xl mx-auto px-4 py-8 flex flex-col items-center text-center my-auto fade-in">
       <span class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-300 text-xs font-bold tracking-widest uppercase mb-4">
-        Estd. 1924
+        Estd. 1924 • Smart Campus ERP
       </span>
 
-      <div class="w-28 h-28 md:w-32 md:h-32 mb-4 drop-shadow-2xl">
+      <div class="w-24 h-24 md:w-28 md:h-28 mb-4 drop-shadow-2xl">
         <img src="icon-512.png" alt="Hindu College, Amritsar Logo" class="w-full h-full object-contain rounded-full bg-white p-1.5 shadow-2xl border-2 border-amber-400" />
       </div>
 
@@ -90,11 +117,29 @@
       <p class="sanskrit text-amber-200 text-sm md:text-base font-semibold mt-2">
         तेजस्वि नावधीतमस्तु • 104 Years of Shaping Minds and Building Leaders.
       </p>
-      <p class="text-blue-200 text-xs md:text-sm mt-2 max-w-xl">
-        Smart Campus ERP Portal — Attendance, Fees, DMC/Degree Documents, Library Books, Timetable, Know Your Teachers & WhatsApp Alerts
-      </p>
 
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mt-8 w-full">
+      <!-- PUBLIC QUICK STATS -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6 w-full max-w-3xl">
+        <div class="bg-white/10 border border-white/15 rounded-xl py-2.5 px-3">
+          <p class="text-[11px] text-blue-200">Established</p>
+          <p class="text-lg font-extrabold text-amber-300">1924</p>
+        </div>
+        <div class="bg-white/10 border border-white/15 rounded-xl py-2.5 px-3">
+          <p class="text-[11px] text-blue-200">Active Courses</p>
+          <p class="text-lg font-extrabold text-white">20+</p>
+        </div>
+        <div class="bg-white/10 border border-white/15 rounded-xl py-2.5 px-3">
+          <p class="text-[11px] text-blue-200">Core Departments</p>
+          <p class="text-lg font-extrabold text-white">20+</p>
+        </div>
+        <div class="bg-white/10 border border-white/15 rounded-xl py-2.5 px-3">
+          <p class="text-[11px] text-blue-200">College Timing</p>
+          <p class="text-lg font-extrabold text-amber-300">9 AM – 4 PM</p>
+        </div>
+      </div>
+
+      <!-- ROLE LOGIN CARDS -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mt-7 w-full">
         <button onclick="openLogin('principal')" class="bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/20 rounded-2xl p-4 transition duration-200 flex flex-col items-center gap-2">
           <span class="text-3xl">🏛️</span>
           <span class="font-bold text-sm">Principal</span>
@@ -116,10 +161,26 @@
           <span class="text-[11px] opacity-80">Roll No. + PIN Login</span>
         </button>
       </div>
+
+      <!-- PUBLIC LINKS & CONTACTS BAR -->
+      <div class="mt-7 w-full bg-white/10 border border-white/15 rounded-2xl p-4 flex flex-wrap items-center justify-center gap-4 text-xs">
+        <button onclick="openFacultyModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-3.5 py-2 rounded-xl transition">
+          👨‍🏫 View Faculty Directory
+        </button>
+        <a href="tel:+919356900815" class="flex items-center gap-1.5 text-blue-100 hover:text-amber-300 font-semibold">
+          📞 Admission Helpline: <span class="underline">+91-9356900815</span>
+        </a>
+        <a href="mailto:principalhca@gmail.com" class="flex items-center gap-1.5 text-blue-100 hover:text-amber-300 font-semibold">
+          ✉️ <span class="underline">principalhca@gmail.com</span>
+        </a>
+        <a href="https://hinducollegeamritsar.ac.in/" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 text-blue-100 hover:text-amber-300 font-semibold">
+          🌐 <span class="underline">Official Website</span>
+        </a>
+      </div>
     </div>
 
-    <footer class="mt-8 text-center text-xs text-blue-200/80">
-      App Powered by <strong class="text-amber-300">Hindu Innvotech (C) 2027</strong>
+    <footer class="py-4 text-center text-xs text-blue-200/80 border-t border-white/10">
+      Hindu College, Amritsar • Dhab Khatikan, Amritsar • App Powered by <strong class="text-amber-300">Hindu Innvotech (C) 2027</strong>
     </footer>
   </div>
 
@@ -203,6 +264,34 @@
 
     const DB_KEY = 'hca_erp_permanent_data_v1';
 
+    function updateHomeNotice() {
+      const ticker = document.getElementById('homeNoticeTicker');
+      const txt = document.getElementById('homeNoticeText');
+      if (!ticker || !txt) return;
+      if (db.notice && db.notice.text) {
+        txt.textContent = `📢 NOTICE: ${db.notice.text}` + (db.notice.updatedAt ? ` (${db.notice.updatedAt})` : '');
+        ticker.classList.remove('hidden');
+      } else {
+        ticker.classList.add('hidden');
+      }
+    }
+
+    function openFacultyModal() {
+      const list = document.getElementById('publicFacultyList');
+      list.innerHTML = db.teachers.map(t => `
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <p class="font-bold text-sm text-blue-950">${t.name}</p>
+          <p class="text-xs text-slate-600">${t.dept} • ${t.qual} (${t.exp})</p>
+          <p class="text-xs text-slate-700 mt-1.5"><strong>Subjects:</strong> ${t.subjects}</p>
+          <p class="text-xs text-amber-700 mt-0.5"><strong>Meeting Time:</strong> ${t.meet}</p>
+        </div>`).join('');
+      document.getElementById('facultyModal').classList.remove('hidden');
+    }
+
+    function closeFacultyModal() {
+      document.getElementById('facultyModal').classList.add('hidden');
+    }
+
     function generateRandomPin() {
       return String(Math.floor(1000 + Math.random() * 9000));
     }
@@ -236,6 +325,7 @@
       } catch (e) {
         console.error('Local save error:', e);
       }
+      updateHomeNotice();
       setCloudStatus('☁️ Saving...');
       CLOUD_DOC.set(payload)
         .then(() => setCloudStatus('☁️ Live Synced'))
@@ -261,6 +351,7 @@
     }
 
     loadLocalDB();
+    updateHomeNotice();
 
     CLOUD_DOC.onSnapshot((doc) => {
       if (doc.exists) {
@@ -271,6 +362,7 @@
         if (data.notice) db.notice = data.notice;
         try { localStorage.setItem(DB_KEY, JSON.stringify(data)); } catch (e) {}
         setCloudStatus('☁️ Live Synced');
+        updateHomeNotice();
         ensureStudentPins();
         if (db.currentRole) renderDashboard(db.currentRole);
       } else {
@@ -354,6 +446,7 @@
       activeStudentRoll = null;
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('welcomeScreen').classList.remove('hidden');
+      updateHomeNotice();
     }
 
     function switchRoleDirect(role) {
@@ -391,7 +484,7 @@
         updatedAt: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ', ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
       };
       saveDB();
-      showToast('📢 Notice publish ho gaya aur sabhi dashboards par live hai!');
+      showToast('📢 Notice publish ho gaya aur home screen + sabhi dashboards par live hai!');
       renderDashboard('principal');
     }
 
@@ -449,7 +542,7 @@
         <!-- PRINCIPAL NOTICE BROADCAST BOX -->
         <div class="bg-white rounded-2xl shadow-sm border p-4 mb-5">
           <div class="flex items-center justify-between gap-2 mb-2">
-            <h3 class="text-sm font-bold text-blue-950">📢 Broadcast Notice (Visible to Teachers, Office & Students)</h3>
+            <h3 class="text-sm font-bold text-blue-950">📢 Broadcast Notice (Visible on Home Screen & All Dashboards)</h3>
             ${db.notice && db.notice.text ? `<button onclick="clearNotice()" class="text-xs text-red-600 hover:underline font-semibold">Clear Notice</button>` : ''}
           </div>
           <div class="flex flex-col sm:flex-row gap-2">
