@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#1e3a8a" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700&display=swap');
     body { font-family: 'Inter', 'Noto Sans Devanagari', sans-serif; }
@@ -194,7 +195,10 @@
       return `
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 class="text-xl font-bold text-blue-950">Principal 360° Executive Dashboard</h2>
-          <button onclick="switchRoleDirect('staff')" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add Student / Teacher</button>
+          <div class="flex gap-2">
+            <button onclick="exportExcel()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl">📤 Export Excel</button>
+            <button onclick="switchRoleDirect('staff')" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add / Import Students</button>
+          </div>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Active Students</p><p class="text-2xl font-extrabold text-blue-950">${db.students.length}</p></div>
@@ -272,9 +276,12 @@
       return `
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 class="text-xl font-bold text-blue-950">Clerical Office & Library Desk</h2>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <button onclick="toggleForm('studentFormBox')" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add Student</button>
             <button onclick="toggleForm('teacherFormBox')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl">+ Add Teacher</button>
+            <button onclick="document.getElementById('excelImportInput').click()" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-3 py-2 rounded-xl">📥 Import Excel</button>
+            <input id="excelImportInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExcel(event)" />
+            <button onclick="exportExcel()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl">📤 Export Excel</button>
           </div>
         </div>
 
@@ -368,6 +375,79 @@
       });
       showToast(`✅ Teacher <strong>${name}</strong> added to Know Your Teachers!`);
       toggleForm('teacherFormBox');
+    }
+
+    // Excel se Students Data Import karne ke liye
+    function importExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet);
+
+        let added = 0;
+        rows.forEach(r => {
+          const roll = String(r['Roll No'] || r['Roll No.'] || r['Roll'] || r['roll'] || '').trim();
+          const name = String(r['Student Name'] || r['Name'] || r['name'] || '').trim();
+          if (roll && name) {
+            db.students.push({
+              roll,
+              name,
+              father: String(r['Father Name'] || r['Father'] || '').trim(),
+              mother: String(r['Mother Name'] || r['Mother'] || '').trim(),
+              course: String(r['Class'] || r['Course'] || 'General').trim(),
+              phone: String(r['Mobile No'] || r['Mobile'] || r['Phone'] || '').trim(),
+              subjects: String(r['Subjects'] || '').trim(),
+              address: String(r['Address'] || '').trim(),
+              photo: '',
+              totalLectures: Number(r['Total Lectures'] || 0),
+              attended: Number(r['Attended'] || 0),
+              totalFee: Number(r['Total Fee'] || 24000),
+              paidFee: Number(r['Paid Fee'] || 0),
+              sgpa: String(r['SGPA'] || '-'),
+              books: [],
+              docStatus: 'No Pending Request',
+              remarks: []
+            });
+            added++;
+          }
+        });
+        showToast(`✅ Excel se <strong>${added} students</strong> add ho gaye!`);
+        renderDashboard('staff');
+        event.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // App ka Student Data Excel mein Download (Export) karne ke liye
+    function exportExcel() {
+      const exportData = db.students.map(s => ({
+        'Roll No': s.roll,
+        'Student Name': s.name,
+        'Father Name': s.father || '',
+        'Mother Name': s.mother || '',
+        'Class': s.course || '',
+        'Mobile No': s.phone || '',
+        'Subjects': s.subjects || '',
+        'Address': s.address || '',
+        'Total Lectures': s.totalLectures || 0,
+        'Attended': s.attended || 0,
+        'Total Fee': s.totalFee || 0,
+        'Paid Fee': s.paidFee || 0,
+        'Pending Fee': (s.totalFee || 0) - (s.paidFee || 0),
+        'SGPA': s.sgpa || '-',
+        'Library Books': s.books.length,
+        'Document Status': s.docStatus || ''
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(exportData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Students');
+      XLSX.writeFile(wb, 'HCA_Students_Data.xlsx');
+      showToast('📤 Excel file download ho gayi: <strong>HCA_Students_Data.xlsx</strong>');
     }
 
     function clearFee(i) {
