@@ -9,6 +9,9 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Firebase Compat SDKs (Real-time Cloud Database) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700&display=swap');
     body { font-family: 'Inter', 'Noto Sans Devanagari', sans-serif; }
@@ -32,12 +35,10 @@
   <!-- ========================================================= -->
   <div id="welcomeScreen" class="flex-1 flex flex-col items-center justify-between bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white px-4 py-8">
     <div class="w-full max-w-4xl flex flex-col items-center text-center my-auto fade-in">
-      <!-- Heritage Badge -->
       <span class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-300 text-xs font-bold tracking-widest uppercase mb-4">
         Estd. 1924
       </span>
 
-      <!-- College Crest Logo -->
       <div class="w-28 h-28 md:w-32 md:h-32 mb-4 drop-shadow-2xl">
         <img src="icon-512.png" alt="Hindu College, Amritsar Logo" class="w-full h-full object-contain rounded-full bg-white p-1.5 shadow-2xl border-2 border-amber-400" />
       </div>
@@ -51,7 +52,6 @@
         Smart Campus ERP Portal — Attendance, Fees, DMC/Degree Documents, Library Books, Timetable, Know Your Teachers & WhatsApp Alerts
       </p>
 
-      <!-- Role Selection Cards -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mt-8 w-full">
         <button onclick="openLogin('principal')" class="bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/20 rounded-2xl p-4 transition duration-200 flex flex-col items-center gap-2">
           <span class="text-3xl">🏛️</span>
@@ -85,7 +85,6 @@
   <!-- 2. MAIN APP SHELL                                         -->
   <!-- ========================================================= -->
   <div id="appShell" class="hidden flex-1 flex flex-col">
-    <!-- Top Header -->
     <header class="bg-blue-950 text-white shadow-md sticky top-0 z-30">
       <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -96,6 +95,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
+          <span id="cloudStatus" class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-emerald-600/30 border border-emerald-400/50 text-emerald-200 text-[11px] font-semibold">☁️ Syncing...</span>
           <span id="roleBadge" class="px-3 py-1 rounded-full bg-amber-400 text-blue-950 text-xs font-bold uppercase"></span>
           <select id="roleSwitcher" onchange="switchRoleDirect(this.value)" class="bg-blue-900 text-white text-xs border border-blue-700 rounded-lg px-2 py-1.5">
             <option value="principal">Principal View</option>
@@ -108,20 +108,32 @@
       </div>
     </header>
 
-    <!-- Dynamic Dashboard Content -->
     <main id="dashboardContent" class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 fade-in"></main>
 
-    <!-- Footer -->
     <footer class="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
       Hindu College, Amritsar • App Powered by <strong class="text-blue-950">Hindu Innvotech (C) 2027</strong>
     </footer>
   </div>
 
   <!-- ========================================================= -->
-  <!-- 3. APPLICATION DATA & LOGIC                               -->
+  <!-- 3. APPLICATION DATA & FIREBASE CLOUD LOGIC                -->
   <!-- ========================================================= -->
   <script>
-    // Database (Default demo students deleted — starts clean)
+    // Your Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyDf-InYnK7TzlIB3z0m5zAvDss2tvunT2U",
+      authDomain: "hca-erp.firebaseapp.com",
+      projectId: "hca-erp",
+      storageBucket: "hca-erp.firebasestorage.app",
+      messagingSenderId: "540614167196",
+      appId: "1:540614167196:web:407fc3e49b35968a3cbb59"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const cloudDB = firebase.firestore();
+    const CLOUD_DOC = cloudDB.collection('hca_erp').doc('campus_data');
+
+    // Database
     const db = {
       currentRole: null,
       students: [],
@@ -137,24 +149,35 @@
       ]
     };
 
-    // =========================================================
-    // PERMANENT LOCAL STORAGE (Data refresh/update par nahi udega)
-    // =========================================================
     const DB_KEY = 'hca_erp_permanent_data_v1';
 
-    function saveDB() {
-      try {
-        localStorage.setItem(DB_KEY, JSON.stringify({
-          students: db.students,
-          teachers: db.teachers,
-          timetable: db.timetable
-        }));
-      } catch (e) {
-        console.error('Data save error:', e);
-      }
+    function setCloudStatus(text) {
+      const el = document.getElementById('cloudStatus');
+      if (el) el.textContent = text;
     }
 
-    function loadDB() {
+    function saveDB() {
+      const payload = {
+        students: db.students,
+        teachers: db.teachers,
+        timetable: db.timetable,
+        updatedAt: new Date().toISOString()
+      };
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify(payload));
+      } catch (e) {
+        console.error('Local save error:', e);
+      }
+      setCloudStatus('☁️ Saving...');
+      CLOUD_DOC.set(payload)
+        .then(() => setCloudStatus('☁️ Live Synced'))
+        .catch((err) => {
+          console.error('Cloud save error:', err);
+          setCloudStatus('⚠️ Local Only');
+        });
+    }
+
+    function loadLocalDB() {
       try {
         const saved = localStorage.getItem(DB_KEY);
         if (saved) {
@@ -164,14 +187,31 @@
           if (Array.isArray(parsed.timetable)) db.timetable = parsed.timetable;
         }
       } catch (e) {
-        console.error('Data load error:', e);
+        console.error('Local load error:', e);
       }
     }
 
-    // App khulte hi purana saved data load karein
-    loadDB();
+    // Load local backup immediately, then sync live from Firebase Cloud
+    loadLocalDB();
 
-    // Filter states for Office & Principal views
+    CLOUD_DOC.onSnapshot((doc) => {
+      if (doc.exists) {
+        const data = doc.data();
+        if (Array.isArray(data.students)) db.students = data.students;
+        if (Array.isArray(data.teachers)) db.teachers = data.teachers;
+        if (Array.isArray(data.timetable)) db.timetable = data.timetable;
+        try { localStorage.setItem(DB_KEY, JSON.stringify(data)); } catch (e) {}
+        setCloudStatus('☁️ Live Synced');
+        if (db.currentRole) renderDashboard(db.currentRole);
+      } else {
+        setCloudStatus('☁️ Cloud Ready');
+      }
+    }, (err) => {
+      console.error('Firebase listen error:', err);
+      setCloudStatus('⚠️ Local Only');
+    });
+
+    // Filter states
     window.staffFilter = window.staffFilter || { search: '', cls: '', term: '' };
     window.principalFilter = window.principalFilter || { search: '', cls: '', term: '' };
 
@@ -248,29 +288,14 @@
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Library Books Issued</p><p class="text-2xl font-extrabold text-amber-600">${issuedBooks}</p></div>
         </div>
 
-        <!-- SMART SEARCH & FILTER BAR (Principal View) -->
         <div class="bg-white rounded-2xl shadow-sm border p-4 mb-5">
           <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
-            <input
-              type="text"
-              value="${f.search}"
-              oninput="applyPrincipalFilter('search', this.value)"
-              placeholder="🔍 Search by Roll No. or Name..."
-              class="border rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-900 focus:outline-none md:col-span-2"
-            />
-            <select
-              onchange="applyPrincipalFilter('cls', this.value)"
-              class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none"
-            >
-              <option value="">All Classes</option>
-              ${classOpts}
+            <input type="text" value="${f.search}" oninput="applyPrincipalFilter('search', this.value)" placeholder="🔍 Search by Roll No. or Name..." class="border rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-900 focus:outline-none md:col-span-2" />
+            <select onchange="applyPrincipalFilter('cls', this.value)" class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none">
+              <option value="">All Classes</option>${classOpts}
             </select>
-            <select
-              onchange="applyPrincipalFilter('term', this.value)"
-              class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none"
-            >
-              <option value="">All Terms / Sem</option>
-              ${termOpts}
+            <select onchange="applyPrincipalFilter('term', this.value)" class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none">
+              <option value="">All Terms / Sem</option>${termOpts}
             </select>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 mt-3 text-xs text-slate-500">
@@ -280,19 +305,12 @@
         </div>
 
         <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
-          <div class="p-4 border-b flex flex-wrap justify-between items-center gap-2">
-            <span class="font-bold text-blue-950">Student 360° Report (Click any student to open full card)</span>
-          </div>
+          <div class="p-4 border-b font-bold text-blue-950">Student 360° Report (Click any student to open full card)</div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
-                  <th class="p-3">Student</th>
-                  <th class="p-3">Lectures / Att.</th>
-                  <th class="p-3">SGPA</th>
-                  <th class="p-3">Fee Balance</th>
-                  <th class="p-3">Library & Docs</th>
-                  <th class="p-3">Alert</th>
+                  <th class="p-3">Student</th><th class="p-3">Lectures / Att.</th><th class="p-3">SGPA</th><th class="p-3">Fee Balance</th><th class="p-3">Library & Docs</th><th class="p-3">Alert</th>
                 </tr>
               </thead>
               <tbody id="principalTableBody">${buildPrincipalRowsHtml()}</tbody>
@@ -324,7 +342,6 @@
       if (db.students.length === 0) {
         return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Abhi koi student data nahi hai. <strong>Office & Library</strong> mein jakar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> se data add karein.</td></tr>`;
       }
-
       if (filtered.length === 0) {
         return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Is filter ya Roll No. se koi student nahi mila.</td></tr>`;
       }
@@ -338,7 +355,7 @@
           <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-bold ${pct < 75 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${pct}% (${s.attended}/${s.totalLectures})</span></td>
           <td class="p-3 font-semibold">${s.sgpa}</td>
           <td class="p-3 font-bold ${bal > 0 ? 'text-red-600' : 'text-green-700'}">₹${bal.toLocaleString()}</td>
-          <td class="p-3 text-xs">${s.books.length} Book(s) • ${s.docStatus}</td>
+          <td class="p-3 text-xs">${s.books ? s.books.length : 0} Book(s) • ${s.docStatus}</td>
           <td class="p-3" onclick="event.stopPropagation()"><a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar update: Attendance ${pct}%, Pending Fee Rs.${bal}.`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg inline-block">WhatsApp</a></td>
         </tr>`;
       }).join('');
@@ -360,7 +377,6 @@
       renderDashboard('principal');
     }
 
-    // Student Full Detail Modal Card
     function openStudentModal(idx) {
       const s = db.students[idx];
       if (!s) return;
@@ -470,7 +486,7 @@
       db.teachers[0].subjects = document.getElementById('tSub').value;
       db.teachers[0].meet = document.getElementById('tMeet').value;
       saveDB();
-      showToast('✅ Teacher profile updated & saved!');
+      showToast('✅ Teacher profile updated & synced to cloud!');
     }
 
     // =========================================================
@@ -502,32 +518,14 @@
           </div>
         </div>
 
-        <!-- SMART SEARCH & FILTER BAR (Class > Term + Roll No. Search) -->
         <div class="bg-white rounded-2xl shadow-sm border p-4 mb-5">
           <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
-            <input
-              id="staffSearchInput"
-              type="text"
-              value="${f.search}"
-              oninput="applyStaffFilter('search', this.value)"
-              placeholder="🔍 Search by Roll No. or Name..."
-              class="border rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-900 focus:outline-none md:col-span-2"
-            />
-            <select
-              id="staffClassSelect"
-              onchange="applyStaffFilter('cls', this.value)"
-              class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none"
-            >
-              <option value="">All Classes</option>
-              ${classOpts}
+            <input id="staffSearchInput" type="text" value="${f.search}" oninput="applyStaffFilter('search', this.value)" placeholder="🔍 Search by Roll No. or Name..." class="border rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-900 focus:outline-none md:col-span-2" />
+            <select id="staffClassSelect" onchange="applyStaffFilter('cls', this.value)" class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none">
+              <option value="">All Classes</option>${classOpts}
             </select>
-            <select
-              id="staffTermSelect"
-              onchange="applyStaffFilter('term', this.value)"
-              class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none"
-            >
-              <option value="">All Terms / Sem</option>
-              ${termOpts}
+            <select id="staffTermSelect" onchange="applyStaffFilter('term', this.value)" class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none">
+              <option value="">All Terms / Sem</option>${termOpts}
             </select>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 mt-3 text-xs text-slate-500">
@@ -536,7 +534,6 @@
           </div>
         </div>
 
-        <!-- Add Student Form (Exact Excel Format Fields) -->
         <div id="studentFormBox" class="hidden bg-white rounded-2xl shadow-sm border p-4 mb-6">
           <h3 class="font-bold text-blue-950 mb-3">Add New Student Record</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
@@ -545,10 +542,7 @@
             <input id="sFather" placeholder="FATHER NAME" class="border rounded-lg px-3 py-2" />
             <input id="sMother" placeholder="MOTHER NAME" class="border rounded-lg px-3 py-2" />
             <select id="sSex" class="border rounded-lg px-3 py-2 bg-white">
-              <option value="">Select SEX</option>
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-              <option value="Other">Other</option>
+              <option value="">Select SEX</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
             </select>
             <input id="sCategory" placeholder="CATEGORY (e.g. General, SC, OBC)" class="border rounded-lg px-3 py-2" />
             <input id="sAddress1" placeholder="ADDRESS1" class="border rounded-lg px-3 py-2" />
@@ -563,7 +557,6 @@
           <button onclick="addStudent()" class="mt-3 bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs px-4 py-2 rounded-lg">Save Student</button>
         </div>
 
-        <!-- Add Teacher Form -->
         <div id="teacherFormBox" class="hidden bg-white rounded-2xl shadow-sm border p-4 mb-6">
           <h3 class="font-bold text-blue-950 mb-3">Add New Teacher</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
@@ -577,7 +570,6 @@
           <button onclick="addTeacher()" class="mt-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg">Save Teacher</button>
         </div>
 
-        <!-- Filtered Student Cards Grid -->
         <div id="staffCardsGrid" class="grid md:grid-cols-3 gap-4">${buildStaffCardsHtml()}</div>`;
     }
 
@@ -603,10 +595,9 @@
 
       if (db.students.length === 0) {
         return `<div class="md:col-span-3 bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">
-          Abhi koi student record nahi hai. Upar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> button se data add karein — data browser mein permanently save rahega.
+          Abhi koi student record nahi hai. Upar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> button se data add karein — data cloud (Firebase) par live save hoga.
         </div>`;
       }
-
       if (filtered.length === 0) {
         return `<div class="md:col-span-3 bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">
           Is filter ya Roll No. se koi student nahi mila.
@@ -690,7 +681,7 @@
           remarks: []
         });
         saveDB();
-        showToast(`✅ Student <strong>${name}</strong> (ROLLNO: ${roll}) permanently saved!`);
+        showToast(`✅ Student <strong>${name}</strong> (ROLLNO: ${roll}) cloud par save ho gaya!`);
         renderDashboard('staff');
       };
 
@@ -715,11 +706,10 @@
         meet: document.getElementById('ntMeet').value.trim()
       });
       saveDB();
-      showToast(`✅ Teacher <strong>${name}</strong> permanently saved!`);
+      showToast(`✅ Teacher <strong>${name}</strong> cloud par save ho gaye!`);
       toggleForm('teacherFormBox');
     }
 
-    // Smart Excel Import
     function importExcel(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -787,7 +777,7 @@
           showToast(`⚠️ 0 students imported. Detected headers: <strong>${rawRows[headerIdx].slice(0, 5).join(', ')}</strong>`);
         } else {
           saveDB();
-          showToast(`✅ Excel se <strong>${added} students</strong> import hokar permanently save ho gaye!`);
+          showToast(`✅ Excel se <strong>${added} students</strong> cloud (Firebase) par save ho gaye!`);
         }
         renderDashboard('staff');
         event.target.value = '';
@@ -795,7 +785,6 @@
       reader.readAsArrayBuffer(file);
     }
 
-    // Excel Export
     function exportExcel() {
       const exportData = db.students.map(s => ({
         'ROLLNO': s.roll,
@@ -828,6 +817,7 @@
     }
 
     function issueBook(i) {
+      if (!Array.isArray(db.students[i].books)) db.students[i].books = [];
       db.students[i].books.push({ title: 'Data Structures & Alg.', due: '2027-01-20', fine: 0 });
       saveDB();
       showToast(`📚 Book issued to <strong>${db.students[i].name}</strong>`);
