@@ -197,7 +197,8 @@
         { time: '09:30 - 10:20 AM', subject: 'Data Structures', teacher: 'Prof. Rajesh Verma', room: 'Lab 2', status: 'Live Now' },
         { time: '10:20 - 11:10 AM', subject: 'Operating Systems', teacher: 'Dr. Sunita Sharma', room: '104', status: 'Upcoming' },
         { time: '11:10 - 12:00 PM', subject: 'Corporate Accounting', teacher: 'Dr. Anil Khanna', room: '201', status: 'Upcoming' }
-      ]
+      ],
+      notice: { text: '', updatedAt: '' }
     };
 
     const DB_KEY = 'hca_erp_permanent_data_v1';
@@ -227,6 +228,7 @@
         students: db.students,
         teachers: db.teachers,
         timetable: db.timetable,
+        notice: db.notice,
         updatedAt: new Date().toISOString()
       };
       try {
@@ -251,6 +253,7 @@
           if (Array.isArray(parsed.students)) db.students = parsed.students;
           if (Array.isArray(parsed.teachers)) db.teachers = parsed.teachers;
           if (Array.isArray(parsed.timetable)) db.timetable = parsed.timetable;
+          if (parsed.notice) db.notice = parsed.notice;
         }
       } catch (e) {
         console.error('Local load error:', e);
@@ -265,6 +268,7 @@
         if (Array.isArray(data.students)) db.students = data.students;
         if (Array.isArray(data.teachers)) db.teachers = data.teachers;
         if (Array.isArray(data.timetable)) db.timetable = data.timetable;
+        if (data.notice) db.notice = data.notice;
         try { localStorage.setItem(DB_KEY, JSON.stringify(data)); } catch (e) {}
         setCloudStatus('☁️ Live Synced');
         ensureStudentPins();
@@ -363,12 +367,48 @@
       return `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
     }
 
+    function renderNoticeBanner() {
+      if (!db.notice || !db.notice.text) return '';
+      return `
+        <div class="mb-5 bg-amber-50 border-l-4 border-amber-500 text-amber-950 p-3.5 rounded-r-xl shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-start gap-2.5 text-sm">
+            <span class="text-lg leading-none">📢</span>
+            <div>
+              <strong class="text-xs uppercase tracking-wider text-amber-700 block">Principal Notice</strong>
+              <span>${db.notice.text}</span>
+            </div>
+          </div>
+          ${db.notice.updatedAt ? `<span class="text-[11px] text-amber-700/80 whitespace-nowrap">${db.notice.updatedAt}</span>` : ''}
+        </div>`;
+    }
+
+    function publishNotice() {
+      const txt = document.getElementById('principalNoticeInput').value.trim();
+      if (!txt) return showToast('⚠️ Notice text likhein.');
+      const now = new Date();
+      db.notice = {
+        text: txt,
+        updatedAt: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ', ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+      };
+      saveDB();
+      showToast('📢 Notice publish ho gaya aur sabhi dashboards par live hai!');
+      renderDashboard('principal');
+    }
+
+    function clearNotice() {
+      db.notice = { text: '', updatedAt: '' };
+      saveDB();
+      showToast('🗑️ Notice hata diya gaya.');
+      renderDashboard('principal');
+    }
+
     function renderDashboard(role) {
       const c = document.getElementById('dashboardContent');
-      if (role === 'principal') c.innerHTML = renderPrincipal();
-      else if (role === 'teacher') c.innerHTML = renderTeacher();
-      else if (role === 'staff') c.innerHTML = renderStaff();
-      else c.innerHTML = renderStudent();
+      const banner = renderNoticeBanner();
+      if (role === 'principal') c.innerHTML = banner + renderPrincipal();
+      else if (role === 'teacher') c.innerHTML = banner + renderTeacher();
+      else if (role === 'staff') c.innerHTML = banner + renderStaff();
+      else c.innerHTML = banner + renderStudent();
     }
 
     // =========================================================
@@ -404,6 +444,26 @@
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Fees Collected</p><p class="text-2xl font-extrabold text-green-700">₹${totalCollected.toLocaleString()}</p></div>
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Pending Fees</p><p class="text-2xl font-extrabold text-red-600">₹${totalPending.toLocaleString()}</p></div>
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Library Books Issued</p><p class="text-2xl font-extrabold text-amber-600">${issuedBooks}</p></div>
+        </div>
+
+        <!-- PRINCIPAL NOTICE BROADCAST BOX -->
+        <div class="bg-white rounded-2xl shadow-sm border p-4 mb-5">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h3 class="text-sm font-bold text-blue-950">📢 Broadcast Notice (Visible to Teachers, Office & Students)</h3>
+            ${db.notice && db.notice.text ? `<button onclick="clearNotice()" class="text-xs text-red-600 hover:underline font-semibold">Clear Notice</button>` : ''}
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="principalNoticeInput"
+              type="text"
+              value="${(db.notice && db.notice.text) ? db.notice.text.replace(/"/g, '"') : ''}"
+              placeholder="e.g. Tomorrow college will remain closed due to..."
+              class="flex-1 border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-900 focus:outline-none"
+            />
+            <button onclick="publishNotice()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl whitespace-nowrap">
+              Publish Notice
+            </button>
+          </div>
         </div>
 
         <div class="bg-white rounded-2xl shadow-sm border p-4 mb-5">
