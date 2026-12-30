@@ -121,83 +121,10 @@
   <!-- 3. APPLICATION DATA & LOGIC                               -->
   <!-- ========================================================= -->
   <script>
-    // Demo Database (Live synced across all 4 roles)
+    // Database (Default demo students deleted — starts clean)
     const db = {
       currentRole: null,
-      students: [
-        {
-          roll: '240112',
-          name: 'Aman Verma',
-          father: 'Sh. Ramesh Verma',
-          mother: 'Smt. Sunita Verma',
-          sex: 'Male',
-          category: 'General',
-          address1: 'H.No. 14, Gali No. 2',
-          address2: 'Dhab Khatikan',
-          address3: 'Amritsar',
-          phone: '9876500112',
-          parentPhone: '9876500100',
-          course: 'BCA Sem 3',
-          terms: '2026-27',
-          photo: '',
-          totalLectures: 120,
-          attended: 94,
-          totalFee: 24000,
-          paidFee: 19500,
-          sgpa: '8.2',
-          books: [{ title: 'C++ Programming', due: '2027-01-05', fine: 0 }],
-          docStatus: 'DMC Ready to Collect',
-          remarks: ['Active in Coding Club', 'Good class discipline']
-        },
-        {
-          roll: '240115',
-          name: 'Priya Sharma',
-          father: 'Sh. Anil Sharma',
-          mother: 'Smt. Meena Sharma',
-          sex: 'Female',
-          category: 'OBC',
-          address1: 'Flat 4B, Green Avenue',
-          address2: 'Lawrence Road',
-          address3: 'Amritsar',
-          phone: '9876500115',
-          parentPhone: '9876500101',
-          course: 'B.Com Sem 5',
-          terms: '2026-27',
-          photo: '',
-          totalLectures: 110,
-          attended: 74,
-          totalFee: 22000,
-          paidFee: 22000,
-          sgpa: '7.6',
-          books: [{ title: 'Corporate Accounting', due: '2026-12-20', fine: 50 }],
-          docStatus: 'Bonafide In Process',
-          remarks: ['Attendance below 75% alert']
-        },
-        {
-          roll: '240118',
-          name: 'Rohit Singh',
-          father: 'S. Gurpreet Singh',
-          mother: 'Smt. Harjit Kaur',
-          sex: 'Male',
-          category: 'SC',
-          address1: 'SCO 22, Block C',
-          address2: 'Ranjit Avenue',
-          address3: 'Amritsar',
-          phone: '9876500118',
-          parentPhone: '9876500102',
-          course: 'B.Sc IT Sem 3',
-          terms: '2026-27',
-          photo: '',
-          totalLectures: 115,
-          attended: 102,
-          totalFee: 25000,
-          paidFee: 25000,
-          sgpa: '8.9',
-          books: [],
-          docStatus: 'No Pending Request',
-          remarks: ['Class topper in DBMS']
-        }
-      ],
+      students: [],
       teachers: [
         { name: 'Dr. Sunita Sharma', dept: 'Computer Science', qual: 'Ph.D., M.Tech', exp: '12 Years', subjects: 'OS, DBMS', meet: '12:30 PM - 1:30 PM (Room 12)' },
         { name: 'Prof. Rajesh Verma', dept: 'Computer Science', qual: 'M.Sc., NET', exp: '8 Years', subjects: 'Data Structures, C++', meet: '1:00 PM - 2:00 PM (Lab 2)' },
@@ -209,6 +136,40 @@
         { time: '11:10 - 12:00 PM', subject: 'Corporate Accounting', teacher: 'Dr. Anil Khanna', room: '201', status: 'Upcoming' }
       ]
     };
+
+    // =========================================================
+    // PERMANENT LOCAL STORAGE (Data refresh/update par nahi udega)
+    // =========================================================
+    const DB_KEY = 'hca_erp_permanent_data_v1';
+
+    function saveDB() {
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify({
+          students: db.students,
+          teachers: db.teachers,
+          timetable: db.timetable
+        }));
+      } catch (e) {
+        console.error('Data save error:', e);
+      }
+    }
+
+    function loadDB() {
+      try {
+        const saved = localStorage.getItem(DB_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.students)) db.students = parsed.students;
+          if (Array.isArray(parsed.teachers)) db.teachers = parsed.teachers;
+          if (Array.isArray(parsed.timetable)) db.timetable = parsed.timetable;
+        }
+      } catch (e) {
+        console.error('Data load error:', e);
+      }
+    }
+
+    // App khulte hi purana saved data load karein
+    loadDB();
 
     // Filter states for Office & Principal views
     window.staffFilter = window.staffFilter || { search: '', cls: '', term: '' };
@@ -257,9 +218,9 @@
     // =========================================================
     function renderPrincipal() {
       const f = window.principalFilter;
-      const totalCollected = db.students.reduce((s, x) => s + x.paidFee, 0);
-      const totalPending = db.students.reduce((s, x) => s + (x.totalFee - x.paidFee), 0);
-      const issuedBooks = db.students.reduce((s, x) => s + x.books.length, 0);
+      const totalCollected = db.students.reduce((s, x) => s + (x.paidFee || 0), 0);
+      const totalPending = db.students.reduce((s, x) => s + ((x.totalFee || 0) - (x.paidFee || 0)), 0);
+      const issuedBooks = db.students.reduce((s, x) => s + (x.books ? x.books.length : 0), 0);
 
       const classes = [...new Set(db.students.map(s => (s.course || '').trim()).filter(Boolean))].sort();
       const terms = [...new Set(
@@ -360,13 +321,17 @@
         if (el) el.innerHTML = `Showing <strong>${filtered.length}</strong> of <strong>${db.students.length}</strong> students`;
       }, 0);
 
+      if (db.students.length === 0) {
+        return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Abhi koi student data nahi hai. <strong>Office & Library</strong> mein jakar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> se data add karein.</td></tr>`;
+      }
+
       if (filtered.length === 0) {
         return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Is filter ya Roll No. se koi student nahi mila.</td></tr>`;
       }
 
       return filtered.map(({ s, i }) => {
         const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
-        const bal = s.totalFee - s.paidFee;
+        const bal = (s.totalFee || 0) - (s.paidFee || 0);
         const avatar = s.photo ? `<img src="${s.photo}" class="w-9 h-9 rounded-full object-cover border">` : `<div class="w-9 h-9 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold text-xs">${(s.name || '?')[0]}</div>`;
         return `<tr onclick="openStudentModal(${i})" class="border-b hover:bg-blue-50/70 cursor-pointer transition">
           <td class="p-3"><div class="flex items-center gap-2">${avatar}<div><div class="font-semibold text-blue-950">${s.roll} - ${s.name}</div><div class="text-xs text-slate-500">${s.course} • ${s.terms || ''} • ${s.category || ''}</div></div></div></td>
@@ -400,12 +365,12 @@
       const s = db.students[idx];
       if (!s) return;
       const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
-      const bal = s.totalFee - s.paidFee;
+      const bal = (s.totalFee || 0) - (s.paidFee || 0);
       const fullAddress = [s.address1, s.address2, s.address3].filter(Boolean).join(', ') || 'N/A';
       const avatar = s.photo
         ? `<img src="${s.photo}" class="w-16 h-16 rounded-full object-cover border-2 border-amber-400 shadow">`
         : `<div class="w-16 h-16 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-extrabold text-2xl border-2 border-amber-400 shadow">${(s.name || '?')[0]}</div>`;
-      const booksHtml = s.books.length
+      const booksHtml = s.books && s.books.length
         ? s.books.map(b => `<li class="flex justify-between text-xs bg-slate-50 px-3 py-1.5 rounded-lg border"><span><strong>${b.title}</strong></span><span class="text-slate-500">Due: ${b.due}${b.fine ? ` • <span class="text-red-600 font-bold">Fine ₹${b.fine}</span>` : ''}</span></li>`).join('')
         : `<p class="text-xs text-slate-500">No library books currently issued.</p>`;
       const remarksHtml = s.remarks && s.remarks.length
@@ -429,7 +394,7 @@
           <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Attendance</p><p class="font-extrabold ${pct<75?'text-red-600':'text-green-700'}">${pct}% (${s.attended}/${s.totalLectures})</p></div>
           <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">SGPA</p><p class="font-extrabold text-blue-950">${s.sgpa}</p></div>
           <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Fee Balance</p><p class="font-extrabold ${bal>0?'text-red-600':'text-green-700'}">₹${bal.toLocaleString()}</p></div>
-          <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Books Issued</p><p class="font-extrabold text-amber-600">${s.books.length}</p></div>
+          <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Books Issued</p><p class="font-extrabold text-amber-600">${s.books ? s.books.length : 0}</p></div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-blue-50/40 border border-blue-100 rounded-xl p-4 mb-4">
@@ -466,11 +431,14 @@
     // TEACHER DASHBOARD
     // =========================================================
     function renderTeacher() {
-      const list = db.students.map((s, i) => `
-        <div class="flex items-center justify-between p-3 border-b">
-          <div><p class="font-semibold text-sm">${s.roll} - ${s.name}</p><p class="text-xs text-slate-500">Lectures: ${s.attended}/${s.totalLectures}</p></div>
-          <button onclick="markPresent(${i})" class="bg-blue-900 hover:bg-blue-950 text-white text-xs px-3 py-1.5 rounded-lg">+1 Present</button>
-        </div>`).join('');
+      const list = db.students.length
+        ? db.students.map((s, i) => `
+          <div class="flex items-center justify-between p-3 border-b">
+            <div><p class="font-semibold text-sm">${s.roll} - ${s.name}</p><p class="text-xs text-slate-500">Lectures: ${s.attended}/${s.totalLectures}</p></div>
+            <button onclick="markPresent(${i})" class="bg-blue-900 hover:bg-blue-950 text-white text-xs px-3 py-1.5 rounded-lg">+1 Present</button>
+          </div>`).join('')
+        : `<p class="text-xs text-slate-500 p-3">Abhi koi student nahi hai. Pehle <strong>Office & Library</strong> se students add ya Excel import karein.</p>`;
+
       return `
         <h2 class="text-xl font-bold text-blue-950 mb-4">Teacher Panel — Attendance & Know Your Teachers Profile</h2>
         <div class="grid md:grid-cols-2 gap-6">
@@ -491,6 +459,7 @@
     function markPresent(idx) {
       db.students[idx].totalLectures += 1;
       db.students[idx].attended += 1;
+      saveDB();
       showToast(`✅ Attendance marked present for <strong>${db.students[idx].name}</strong>`);
       renderDashboard('teacher');
     }
@@ -500,7 +469,8 @@
       db.teachers[0].qual = document.getElementById('tQual').value;
       db.teachers[0].subjects = document.getElementById('tSub').value;
       db.teachers[0].meet = document.getElementById('tMeet').value;
-      showToast('✅ Teacher profile updated! Students can now see the new details.');
+      saveDB();
+      showToast('✅ Teacher profile updated & saved!');
     }
 
     // =========================================================
@@ -631,6 +601,12 @@
         if (el) el.innerHTML = `Showing <strong>${filtered.length}</strong> of <strong>${db.students.length}</strong> students`;
       }, 0);
 
+      if (db.students.length === 0) {
+        return `<div class="md:col-span-3 bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">
+          Abhi koi student record nahi hai. Upar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> button se data add karein — data browser mein permanently save rahega.
+        </div>`;
+      }
+
       if (filtered.length === 0) {
         return `<div class="md:col-span-3 bg-white rounded-2xl border p-8 text-center text-slate-500 text-sm">
           Is filter ya Roll No. se koi student nahi mila.
@@ -638,8 +614,8 @@
       }
 
       return filtered.map(({ s, i }) => {
-        const bal = s.totalFee - s.paidFee;
-        const bText = s.books.length ? s.books.map(b => `${b.title} (Due: ${b.due}${b.fine ? ', Fine ₹'+b.fine : ''})`).join('<br>') : 'No book issued';
+        const bal = (s.totalFee || 0) - (s.paidFee || 0);
+        const bText = s.books && s.books.length ? s.books.map(b => `${b.title} (Due: ${b.due}${b.fine ? ', Fine ₹'+b.fine : ''})`).join('<br>') : 'No book issued';
         const avatar = s.photo ? `<img src="${s.photo}" class="w-10 h-10 rounded-full object-cover border">` : `<div class="w-10 h-10 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold text-xs">${(s.name || '?')[0]}</div>`;
         const fullAddress = [s.address1, s.address2, s.address3].filter(Boolean).join(', ') || 'N/A';
         return `<div class="bg-white rounded-2xl shadow-sm border p-4 space-y-1.5">
@@ -713,7 +689,8 @@
           docStatus: 'No Pending Request',
           remarks: []
         });
-        showToast(`✅ Student <strong>${name}</strong> (ROLLNO: ${roll}) added!`);
+        saveDB();
+        showToast(`✅ Student <strong>${name}</strong> (ROLLNO: ${roll}) permanently saved!`);
         renderDashboard('staff');
       };
 
@@ -737,7 +714,8 @@
         subjects: document.getElementById('ntSub').value.trim(),
         meet: document.getElementById('ntMeet').value.trim()
       });
-      showToast(`✅ Teacher <strong>${name}</strong> added to Know Your Teachers!`);
+      saveDB();
+      showToast(`✅ Teacher <strong>${name}</strong> permanently saved!`);
       toggleForm('teacherFormBox');
     }
 
@@ -808,7 +786,8 @@
         if (added === 0) {
           showToast(`⚠️ 0 students imported. Detected headers: <strong>${rawRows[headerIdx].slice(0, 5).join(', ')}</strong>`);
         } else {
-          showToast(`✅ Excel se <strong>${added} students</strong> successfully import ho gaye!`);
+          saveDB();
+          showToast(`✅ Excel se <strong>${added} students</strong> import hokar permanently save ho gaye!`);
         }
         renderDashboard('staff');
         event.target.value = '';
@@ -843,12 +822,14 @@
 
     function clearFee(i) {
       db.students[i].paidFee = db.students[i].totalFee;
+      saveDB();
       showToast(`✅ Fees cleared for <strong>${db.students[i].name}</strong>`);
       renderDashboard('staff');
     }
 
     function issueBook(i) {
       db.students[i].books.push({ title: 'Data Structures & Alg.', due: '2027-01-20', fine: 0 });
+      saveDB();
       showToast(`📚 Book issued to <strong>${db.students[i].name}</strong>`);
       renderDashboard('staff');
     }
@@ -858,17 +839,30 @@
     // =========================================================
     function renderStudent() {
       const s = db.students[0];
-      const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
-      const bal = s.totalFee - s.paidFee;
       const tt = db.timetable.map(t => `<div class="p-3 border-b flex justify-between items-center"><div><p class="font-bold text-sm text-blue-950">${t.subject}</p><p class="text-xs text-slate-500">${t.time} • ${t.teacher} • Room ${t.room}</p></div><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status==='Live Now'?'bg-green-100 text-green-700':'bg-slate-100 text-slate-600'}">${t.status}</span></div>`).join('');
       const dir = db.teachers.map(t => `<div class="p-3 bg-slate-50 rounded-xl border"><p class="font-bold text-sm text-blue-950">${t.name}</p><p class="text-xs text-slate-600">${t.dept} • ${t.qual} (${t.exp})</p><p class="text-xs text-slate-700 mt-1"><strong>Subjects:</strong> ${t.subjects}</p><p class="text-xs text-amber-700"><strong>Meet:</strong> ${t.meet}</p></div>`).join('');
+
+      if (!s) {
+        return `
+          <h2 class="text-xl font-bold text-blue-950 mb-4">Student Dashboard</h2>
+          <div class="bg-white rounded-2xl border p-6 text-center text-sm text-slate-500 mb-6">
+            Abhi koi student data add nahi hua hai. Pehle <strong>Office & Library</strong> se students add ya Excel import karein.
+          </div>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border overflow-hidden"><div class="p-4 border-b font-bold text-blue-950">Today's Timetable</div>${tt}</div>
+            <div class="bg-white rounded-2xl border p-4"><h3 class="font-bold text-blue-950 mb-3">Know Your Teachers</h3><div class="space-y-3">${dir}</div></div>
+          </div>`;
+      }
+
+      const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
+      const bal = (s.totalFee || 0) - (s.paidFee || 0);
       return `
         <h2 class="text-xl font-bold text-blue-950 mb-4">Student Dashboard — ${s.name} (Roll: ${s.roll})</h2>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div class="bg-white p-4 rounded-2xl border"><p class="text-xs text-slate-500">Attendance</p><p class="text-2xl font-extrabold text-green-700">${pct}%</p></div>
           <div class="bg-white p-4 rounded-2xl border"><p class="text-xs text-slate-500">Pending Fees</p><p class="text-2xl font-extrabold text-red-600">₹${bal.toLocaleString()}</p></div>
           <div class="bg-white p-4 rounded-2xl border"><p class="text-xs text-slate-500">SGPA</p><p class="text-2xl font-extrabold text-blue-950">${s.sgpa}</p></div>
-          <div class="bg-white p-4 rounded-2xl border"><p class="text-xs text-slate-500">Library Books</p><p class="text-2xl font-extrabold text-amber-600">${s.books.length}</p></div>
+          <div class="bg-white p-4 rounded-2xl border"><p class="text-xs text-slate-500">Library Books</p><p class="text-2xl font-extrabold text-amber-600">${s.books ? s.books.length : 0}</p></div>
         </div>
         <div class="grid md:grid-cols-2 gap-6">
           <div class="bg-white rounded-2xl border overflow-hidden"><div class="p-4 border-b font-bold text-blue-950">Today's Timetable</div>${tt}</div>
