@@ -22,6 +22,11 @@
   <!-- TOAST NOTIFICATION -->
   <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-amber-400/50 text-sm"></div>
 
+  <!-- STUDENT 360° DETAIL MODAL (PRINCIPAL VIEW) -->
+  <div id="studentDetailModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeStudentModal()">
+    <div id="studentDetailContent" class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 fade-in"></div>
+  </div>
+
   <!-- ========================================================= -->
   <!-- 1. WELCOME / SPLASH SCREEN                                -->
   <!-- ========================================================= -->
@@ -205,8 +210,9 @@
       ]
     };
 
-    // Filter state for Office & Library Desk
+    // Filter states for Office & Principal views
     window.staffFilter = window.staffFilter || { search: '', cls: '', term: '' };
+    window.principalFilter = window.principalFilter || { search: '', cls: '', term: '' };
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -246,23 +252,25 @@
       else c.innerHTML = renderStudent();
     }
 
+    // =========================================================
+    // PRINCIPAL DASHBOARD (WITH CLASS > TERM FILTER & MODAL)
+    // =========================================================
     function renderPrincipal() {
+      const f = window.principalFilter;
       const totalCollected = db.students.reduce((s, x) => s + x.paidFee, 0);
       const totalPending = db.students.reduce((s, x) => s + (x.totalFee - x.paidFee), 0);
       const issuedBooks = db.students.reduce((s, x) => s + x.books.length, 0);
-      const rows = db.students.map(s => {
-        const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
-        const bal = s.totalFee - s.paidFee;
-        const avatar = s.photo ? `<img src="${s.photo}" class="w-9 h-9 rounded-full object-cover border">` : `<div class="w-9 h-9 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold text-xs">${s.name[0]}</div>`;
-        return `<tr class="border-b hover:bg-slate-50">
-          <td class="p-3"><div class="flex items-center gap-2">${avatar}<div><div class="font-semibold">${s.roll} - ${s.name}</div><div class="text-xs text-slate-500">${s.course} • ${s.terms || ''} • ${s.category || ''}</div></div></div></td>
-          <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-bold ${pct < 75 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${pct}% (${s.attended}/${s.totalLectures})</span></td>
-          <td class="p-3 font-semibold">${s.sgpa}</td>
-          <td class="p-3 font-bold ${bal > 0 ? 'text-red-600' : 'text-green-700'}">₹${bal.toLocaleString()}</td>
-          <td class="p-3 text-xs">${s.books.length} Book(s) • ${s.docStatus}</td>
-          <td class="p-3"><a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar update: Attendance ${pct}%, Pending Fee Rs.${bal}.`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg inline-block">WhatsApp</a></td>
-        </tr>`;
-      }).join('');
+
+      const classes = [...new Set(db.students.map(s => (s.course || '').trim()).filter(Boolean))].sort();
+      const terms = [...new Set(
+        db.students
+          .filter(s => !f.cls || (s.course || '').trim() === f.cls)
+          .map(s => (s.terms || '').trim())
+          .filter(Boolean)
+      )].sort();
+
+      const classOpts = classes.map(c => `<option value="${c}" ${f.cls === c ? 'selected' : ''}>${c}</option>`).join('');
+      const termOpts = terms.map(t => `<option value="${t}" ${f.term === t ? 'selected' : ''}>${t}</option>`).join('');
 
       return `
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -272,18 +280,191 @@
             <button onclick="switchRoleDirect('staff')" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add / Import Students</button>
           </div>
         </div>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Active Students</p><p class="text-2xl font-extrabold text-blue-950">${db.students.length}</p></div>
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Fees Collected</p><p class="text-2xl font-extrabold text-green-700">₹${totalCollected.toLocaleString()}</p></div>
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Pending Fees</p><p class="text-2xl font-extrabold text-red-600">₹${totalPending.toLocaleString()}</p></div>
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Library Books Issued</p><p class="text-2xl font-extrabold text-amber-600">${issuedBooks}</p></div>
         </div>
+
+        <!-- SMART SEARCH & FILTER BAR (Principal View) -->
+        <div class="bg-white rounded-2xl shadow-sm border p-4 mb-5">
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
+            <input
+              type="text"
+              value="${f.search}"
+              oninput="applyPrincipalFilter('search', this.value)"
+              placeholder="🔍 Search by Roll No. or Name..."
+              class="border rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-900 focus:outline-none md:col-span-2"
+            />
+            <select
+              onchange="applyPrincipalFilter('cls', this.value)"
+              class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none"
+            >
+              <option value="">All Classes</option>
+              ${classOpts}
+            </select>
+            <select
+              onchange="applyPrincipalFilter('term', this.value)"
+              class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none"
+            >
+              <option value="">All Terms / Sem</option>
+              ${termOpts}
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-3 text-xs text-slate-500">
+            <span id="principalResultCount"></span>
+            <button onclick="resetPrincipalFilter()" class="text-blue-900 hover:underline font-semibold">Reset Filters</button>
+          </div>
+        </div>
+
         <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
-          <div class="p-4 border-b font-bold text-blue-950">Student 360° Report (Lectures, SGPA, Fees, Library & Docs)</div>
-          <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-3">Student</th><th class="p-3">Lectures / Att.</th><th class="p-3">SGPA</th><th class="p-3">Fee Balance</th><th class="p-3">Library & Docs</th><th class="p-3">Alert</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <div class="p-4 border-b flex flex-wrap justify-between items-center gap-2">
+            <span class="font-bold text-blue-950">Student 360° Report (Click any student to open full card)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="p-3">Student</th>
+                  <th class="p-3">Lectures / Att.</th>
+                  <th class="p-3">SGPA</th>
+                  <th class="p-3">Fee Balance</th>
+                  <th class="p-3">Library & Docs</th>
+                  <th class="p-3">Alert</th>
+                </tr>
+              </thead>
+              <tbody id="principalTableBody">${buildPrincipalRowsHtml()}</tbody>
+            </table>
+          </div>
         </div>`;
     }
 
+    function buildPrincipalRowsHtml() {
+      const f = window.principalFilter;
+      const q = (f.search || '').trim().toLowerCase();
+
+      const filtered = db.students
+        .map((s, i) => ({ s, i }))
+        .filter(({ s }) => {
+          const matchClass = !f.cls || (s.course || '').trim() === f.cls;
+          const matchTerm = !f.term || (s.terms || '').trim() === f.term;
+          const matchSearch = !q ||
+            String(s.roll || '').toLowerCase().includes(q) ||
+            String(s.name || '').toLowerCase().includes(q);
+          return matchClass && matchTerm && matchSearch;
+        });
+
+      setTimeout(() => {
+        const el = document.getElementById('principalResultCount');
+        if (el) el.innerHTML = `Showing <strong>${filtered.length}</strong> of <strong>${db.students.length}</strong> students`;
+      }, 0);
+
+      if (filtered.length === 0) {
+        return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Is filter ya Roll No. se koi student nahi mila.</td></tr>`;
+      }
+
+      return filtered.map(({ s, i }) => {
+        const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
+        const bal = s.totalFee - s.paidFee;
+        const avatar = s.photo ? `<img src="${s.photo}" class="w-9 h-9 rounded-full object-cover border">` : `<div class="w-9 h-9 rounded-full bg-blue-100 text-blue-900 flex items-center justify-center font-bold text-xs">${(s.name || '?')[0]}</div>`;
+        return `<tr onclick="openStudentModal(${i})" class="border-b hover:bg-blue-50/70 cursor-pointer transition">
+          <td class="p-3"><div class="flex items-center gap-2">${avatar}<div><div class="font-semibold text-blue-950">${s.roll} - ${s.name}</div><div class="text-xs text-slate-500">${s.course} • ${s.terms || ''} • ${s.category || ''}</div></div></div></td>
+          <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-bold ${pct < 75 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${pct}% (${s.attended}/${s.totalLectures})</span></td>
+          <td class="p-3 font-semibold">${s.sgpa}</td>
+          <td class="p-3 font-bold ${bal > 0 ? 'text-red-600' : 'text-green-700'}">₹${bal.toLocaleString()}</td>
+          <td class="p-3 text-xs">${s.books.length} Book(s) • ${s.docStatus}</td>
+          <td class="p-3" onclick="event.stopPropagation()"><a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar update: Attendance ${pct}%, Pending Fee Rs.${bal}.`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg inline-block">WhatsApp</a></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function applyPrincipalFilter(key, val) {
+      window.principalFilter[key] = val;
+      if (key === 'cls') {
+        window.principalFilter.term = '';
+        renderDashboard('principal');
+        return;
+      }
+      const tbody = document.getElementById('principalTableBody');
+      if (tbody) tbody.innerHTML = buildPrincipalRowsHtml();
+    }
+
+    function resetPrincipalFilter() {
+      window.principalFilter = { search: '', cls: '', term: '' };
+      renderDashboard('principal');
+    }
+
+    // Student Full Detail Modal Card
+    function openStudentModal(idx) {
+      const s = db.students[idx];
+      if (!s) return;
+      const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
+      const bal = s.totalFee - s.paidFee;
+      const fullAddress = [s.address1, s.address2, s.address3].filter(Boolean).join(', ') || 'N/A';
+      const avatar = s.photo
+        ? `<img src="${s.photo}" class="w-16 h-16 rounded-full object-cover border-2 border-amber-400 shadow">`
+        : `<div class="w-16 h-16 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-extrabold text-2xl border-2 border-amber-400 shadow">${(s.name || '?')[0]}</div>`;
+      const booksHtml = s.books.length
+        ? s.books.map(b => `<li class="flex justify-between text-xs bg-slate-50 px-3 py-1.5 rounded-lg border"><span><strong>${b.title}</strong></span><span class="text-slate-500">Due: ${b.due}${b.fine ? ` • <span class="text-red-600 font-bold">Fine ₹${b.fine}</span>` : ''}</span></li>`).join('')
+        : `<p class="text-xs text-slate-500">No library books currently issued.</p>`;
+      const remarksHtml = s.remarks && s.remarks.length
+        ? s.remarks.map(r => `<li class="text-xs text-slate-700">• ${r}</li>`).join('')
+        : `<p class="text-xs text-slate-500">No remarks recorded.</p>`;
+
+      document.getElementById('studentDetailContent').innerHTML = `
+        <div class="flex items-start justify-between gap-4 pb-4 border-b">
+          <div class="flex items-center gap-4">
+            ${avatar}
+            <div>
+              <span class="text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">ROLLNO: ${s.roll}</span>
+              <h3 class="text-xl font-extrabold text-blue-950 mt-1">${s.name}</h3>
+              <p class="text-xs text-slate-500">${s.course || 'N/A'} • ${s.terms || 'N/A'}</p>
+            </div>
+          </div>
+          <button onclick="closeStudentModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 my-4 text-center">
+          <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Attendance</p><p class="font-extrabold ${pct<75?'text-red-600':'text-green-700'}">${pct}% (${s.attended}/${s.totalLectures})</p></div>
+          <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">SGPA</p><p class="font-extrabold text-blue-950">${s.sgpa}</p></div>
+          <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Fee Balance</p><p class="font-extrabold ${bal>0?'text-red-600':'text-green-700'}">₹${bal.toLocaleString()}</p></div>
+          <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Books Issued</p><p class="font-extrabold text-amber-600">${s.books.length}</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-blue-50/40 border border-blue-100 rounded-xl p-4 mb-4">
+          <p><strong>Father Name:</strong> ${s.father || 'N/A'}</p>
+          <p><strong>Mother Name:</strong> ${s.mother || 'N/A'}</p>
+          <p><strong>Sex:</strong> ${s.sex || 'N/A'}</p>
+          <p><strong>Category:</strong> ${s.category || 'N/A'}</p>
+          <p><strong>Phone No.:</strong> ${s.phone || 'N/A'}</p>
+          <p><strong>Parent Ph No.:</strong> ${s.parentPhone || 'N/A'}</p>
+          <p class="md:col-span-2"><strong>Address:</strong> ${fullAddress}</p>
+          <p><strong>Total Fee:</strong> ₹${(s.totalFee || 0).toLocaleString()} | <strong>Paid:</strong> ₹${(s.paidFee || 0).toLocaleString()}</p>
+          <p><strong>Document Status:</strong> ${s.docStatus || 'N/A'}</p>
+        </div>
+
+        <div class="space-y-3 mb-5">
+          <div><h4 class="text-xs font-bold uppercase text-blue-950 mb-1.5">Library Books</h4><ul class="space-y-1.5">${booksHtml}</ul></div>
+          <div><h4 class="text-xs font-bold uppercase text-blue-950 mb-1.5">Remarks</h4><ul class="space-y-1">${remarksHtml}</ul></div>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-2 pt-3 border-t">
+          ${s.phone ? `<a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar update: Attendance ${pct}%, Pending Fee Rs.${bal}, Document: ${s.docStatus}.`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Student</a>` : ''}
+          ${s.parentPhone ? `<a target="_blank" href="${waLink(s.parentPhone, `Respected Parent, update for ${s.name} (Roll ${s.roll}): Attendance ${pct}%, Pending Fee Rs.${bal}. - Hindu College, Amritsar`)}" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Parent</a>` : ''}
+          <button onclick="closeStudentModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-4 py-2 rounded-xl">Close</button>
+        </div>
+      `;
+      document.getElementById('studentDetailModal').classList.remove('hidden');
+    }
+
+    function closeStudentModal() {
+      document.getElementById('studentDetailModal').classList.add('hidden');
+    }
+
+    // =========================================================
+    // TEACHER DASHBOARD
+    // =========================================================
     function renderTeacher() {
       const list = db.students.map((s, i) => `
         <div class="flex items-center justify-between p-3 border-b">
@@ -322,12 +503,13 @@
       showToast('✅ Teacher profile updated! Students can now see the new details.');
     }
 
+    // =========================================================
+    // OFFICE & LIBRARY DASHBOARD
+    // =========================================================
     function renderStaff() {
       const f = window.staffFilter;
 
-      // Unique Classes dropdown ke liye
       const classes = [...new Set(db.students.map(s => (s.course || '').trim()).filter(Boolean))].sort();
-      // Selected Class ke hisaab se Terms dropdown
       const terms = [...new Set(
         db.students
           .filter(s => !f.cls || (s.course || '').trim() === f.cls)
@@ -559,7 +741,7 @@
       toggleForm('teacherFormBox');
     }
 
-    // Smart Excel Import (Auto-detects header row, ignores extra spaces/dots/case)
+    // Smart Excel Import
     function importExcel(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -634,7 +816,7 @@
       reader.readAsArrayBuffer(file);
     }
 
-    // Excel Export (Exact format requested)
+    // Excel Export
     function exportExcel() {
       const exportData = db.students.map(s => ({
         'ROLLNO': s.roll,
@@ -671,6 +853,9 @@
       renderDashboard('staff');
     }
 
+    // =========================================================
+    // STUDENT DASHBOARD
+    // =========================================================
     function renderStudent() {
       const s = db.students[0];
       const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
