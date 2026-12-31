@@ -732,6 +732,7 @@
       renderDashboard('principal');
     }
 
+    // STUDENT 360° MODAL WITH ATTRACTIVE ONE-CLICK CALL BUTTONS
     function openStudentModal(idx) {
       const s = db.students[idx];
       if (!s) return;
@@ -776,8 +777,22 @@
           <p><strong>Mother Name:</strong> ${s.mother || 'N/A'}</p>
           <p><strong>Sex:</strong> ${s.sex || 'N/A'}</p>
           <p><strong>Category:</strong> ${s.category || 'N/A'}</p>
-          <p><strong>Phone No.:</strong> ${s.phone || 'N/A'}</p>
-          <p><strong>Parent Ph No.:</strong> ${s.parentPhone || 'N/A'}</p>
+          <div>
+            <p class="text-[11px] font-semibold text-slate-500 mb-1">Student Phone No.</p>
+            ${s.phone
+              ? `<a href="tel:${String(s.phone).replace(/[^0-9+]/g, '')}" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5 rounded-full shadow-sm transition">
+                   📞 ${s.phone} <span class="text-[10px] opacity-90 font-medium">• Call</span>
+                 </a>`
+              : `<span class="text-slate-400 font-semibold">N/A</span>`}
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold text-slate-500 mb-1">Parent Phone No.</p>
+            ${s.parentPhone
+              ? `<a href="tel:${String(s.parentPhone).replace(/[^0-9+]/g, '')}" class="inline-flex items-center gap-1.5 bg-blue-900 hover:bg-blue-950 text-amber-300 font-bold text-xs px-3 py-1.5 rounded-full shadow-sm transition">
+                   📞 ${s.parentPhone} <span class="text-[10px] text-white opacity-90 font-medium">• Call</span>
+                 </a>`
+              : `<span class="text-slate-400 font-semibold">N/A</span>`}
+          </div>
           <p class="md:col-span-2"><strong>Address:</strong> ${fullAddress}</p>
           <p><strong>Total Fee:</strong> ₹${(s.totalFee || 0).toLocaleString()} | <strong>Paid:</strong> ₹${(s.paidFee || 0).toLocaleString()}</p>
           <p><strong>Document Status:</strong> ${s.docStatus || 'N/A'}</p>
