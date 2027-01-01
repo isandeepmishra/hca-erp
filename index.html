@@ -591,6 +591,9 @@
         if (!OneSignal || !OneSignal.User || !OneSignal.User.addTag) return;
         const tagValue = role === 'staff' ? 'non_teaching' : role;
         OneSignal.User.addTag('role', tagValue);
+        if (role === 'student' && activeStudentRoll) {
+          OneSignal.User.addTag('roll', String(activeStudentRoll).trim());
+        }
       });
     }
 
@@ -652,7 +655,20 @@
       db.docRequests.unshift(req);
       s.docStatus = `${type} (Pending)`;
       saveDB();
-      showToast(`✅ <strong>${type}</strong> ki request Office ko bhej di gayi hai!`);
+
+      // Office / Non-Teaching Staff ko instant push alert
+      fetch('/api/send-notice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: '📄 New DMC / Bonafide Request',
+          message: `${s.name} (Roll: ${s.roll}) ne ${type} ke liye apply kiya hai.`,
+          url: 'https://hca-erp.vercel.app',
+          targetRole: 'non_teaching'
+        })
+      }).catch(() => {});
+
+      showToast(`✅ <strong>${type}</strong> ki request Office ko bhej di gayi hai (Push alert sent)!`);
       renderDashboard('student');
     }
 
@@ -667,7 +683,24 @@
         s.docStatus = `${req.type} (${newStatus})`;
       }
       saveDB();
-      showToast(`✅ ${req.name} ki <strong>${req.type}</strong> request <strong>${newStatus}</strong> mark ho gayi.`);
+
+      // Sirf us student ke mobile par instant push alert
+      const statusMsg = newStatus === 'Approved'
+        ? `Aapka ${req.type} ready / approved hai. Kripya Office se collect karein.`
+        : `Aapki ${req.type} request reject hui hai. Kripya Office mein sampark karein.`;
+
+      fetch('/api/send-notice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `📄 ${req.type} — ${newStatus}`,
+          message: statusMsg,
+          url: 'https://hca-erp.vercel.app',
+          targetRoll: req.roll
+        })
+      }).catch(() => {});
+
+      showToast(`✅ ${req.name} ki <strong>${req.type}</strong> request <strong>${newStatus}</strong> mark ho gayi aur student ko alert chala gaya.`);
       renderDashboard(db.currentRole || 'staff');
     }
 
