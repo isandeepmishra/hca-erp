@@ -15,11 +15,13 @@
   <!-- OneSignal Web Push Notifications -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
+    <!-- OneSignal Web Push Notifications -->
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function(OneSignal) {
       await OneSignal.init({
         appId: "33018aaa-c80e-4493-bdc2-cbff04928b16",
       });
+      await OneSignal.Slidedown.promptPush();
     });
   </script>
   <style>
