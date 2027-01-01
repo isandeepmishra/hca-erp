@@ -1,7 +1,7 @@
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
-  const { title, message, url, targetRole } = req.body || {};
+  const { title, message, url, targetRole, targetRoll } = req.body || {};
   if (!message) return res.status(400).json({ error: 'Message is required' });
 
   const API_KEY = process.env.ONESIGNAL_API_KEY;
@@ -16,8 +16,13 @@ export default async function handler(req, res) {
       url: url || 'https://hca-erp.vercel.app'
     };
 
-    // Role-wise targeting logic
-    if (targetRole && targetRole !== 'all') {
+    // Priority 1: Single student targeting (for DMC / Bonafide approval)
+    if (targetRoll) {
+      payload.filters = [
+        { field: 'tag', key: 'roll', relation: '=', value: String(targetRoll).trim() }
+      ];
+    // Priority 2: Role-wise targeting
+    } else if (targetRole && targetRole !== 'all') {
       payload.filters = [
         { field: 'tag', key: 'role', relation: '=', value: targetRole }
       ];
