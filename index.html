@@ -615,6 +615,74 @@
     }
 
     // =========================================================
+    // FEE & LIBRARY BOOK DUE PUSH REMINDERS (INDIVIDUAL STUDENT)
+    // =========================================================
+    function sendFeeReminderPush(idx) {
+      const s = db.students[idx];
+      if (!s) return;
+      const bal = (s.totalFee || 0) - (s.paidFee || 0);
+      if (bal <= 0) return showToast(`ℹ️ ${s.name} ki koi fee pending nahi hai.`);
+
+      fetch('/api/send-notice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: '💰 Fee Due Reminder — Hindu College',
+          message: `Dear ${s.name} (Roll: ${s.roll}), aapki ₹${bal.toLocaleString()} college fee pending hai. Kripya jald Office mein jama karwayein.`,
+          url: 'https://hca-erp.vercel.app',
+          targetRoll: s.roll
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success) {
+          showToast(`🔔 Fee reminder push notification <strong>${s.name}</strong> (Roll: ${s.roll}) ko bhej diya gaya!`);
+        } else {
+          showToast('⚠️ Push bhejne mein samasya aayi (Student ne app par login kiya ho).');
+        }
+      })
+      .catch(() => showToast('⚠️ Network error while sending push.'));
+    }
+
+    function sendBookReminderPush(idx) {
+      const s = db.students[idx];
+      if (!s) return;
+      const books = Array.isArray(s.books) ? s.books : [];
+      if (!books.length) return showToast(`ℹ️ ${s.name} ke naam koi library book issue nahi hai.`);
+
+      const titles = books.map(b => `${b.title} (Due: ${b.due})`).join(', ');
+      fetch('/api/send-notice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: '📚 Library Book Return Reminder',
+          message: `Dear ${s.name} (Roll: ${s.roll}), kripya issued library book(s) return/renew karein: ${titles}.`,
+          url: 'https://hca-erp.vercel.app',
+          targetRoll: s.roll
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success) {
+          showToast(`📚 Library book reminder <strong>${s.name}</strong> (Roll: ${s.roll}) ko bhej diya gaya!`);
+        } else {
+          showToast('⚠️ Push bhejne mein samasya aayi.');
+        }
+      })
+      .catch(() => showToast('⚠️ Network error while sending push.'));
+    }
+
+    function sendQuickStudentReminder(idx) {
+      const s = db.students[idx];
+      if (!s) return;
+      const bal = (s.totalFee || 0) - (s.paidFee || 0);
+      const hasBooks = Array.isArray(s.books) && s.books.length > 0;
+      if (bal > 0) return sendFeeReminderPush(idx);
+      if (hasBooks) return sendBookReminderPush(idx);
+      showToast(`✅ ${s.name} ki na fee pending hai na koi library book due hai.`);
+    }
+
+    // =========================================================
     // COLLEGE OFF / HOLIDAY TOGGLE (OFFICE DASHBOARD)
     // =========================================================
     function setCollegeOff(isOff) {
@@ -1005,7 +1073,12 @@
           <td class="p-3 font-semibold">${s.sgpa}</td>
           <td class="p-3 font-bold ${bal > 0 ? 'text-red-600' : 'text-green-700'}">₹${bal.toLocaleString()}</td>
           <td class="p-3 text-xs">${s.books ? s.books.length : 0} Book(s) • ${s.docStatus}</td>
-          <td class="p-3" onclick="event.stopPropagation()"><a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg inline-block">WhatsApp</a></td>
+          <td class="p-3 whitespace-nowrap" onclick="event.stopPropagation()">
+            <div class="flex items-center gap-1.5">
+              <button onclick="sendQuickStudentReminder(${i})" title="Send Fee / Book Due Push Reminder" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-lg">🔔 Push</button>
+              <a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded-lg inline-block">WhatsApp</a>
+            </div>
+          </td>
         </tr>`;
       }).join('');
     }
@@ -1031,11 +1104,12 @@
       if (!s) return;
       const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
       const bal = (s.totalFee || 0) - (s.paidFee || 0);
+      const hasBooks = Array.isArray(s.books) && s.books.length > 0;
       const fullAddress = [s.address1, s.address2, s.address3].filter(Boolean).join(', ') || 'N/A';
       const avatar = s.photo
         ? `<img src="${s.photo}" class="w-16 h-16 rounded-full object-cover border-2 border-amber-400 shadow">`
         : `<div class="w-16 h-16 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-extrabold text-2xl border-2 border-amber-400 shadow">${(s.name || '?')[0]}</div>`;
-      const booksHtml = s.books && s.books.length
+      const booksHtml = hasBooks
         ? s.books.map(b => `<li class="flex justify-between text-xs bg-slate-50 px-3 py-1.5 rounded-lg border"><span><strong>${b.title}</strong></span><span class="text-slate-500">Due: ${b.due}${b.fine ? ` • <span class="text-red-600 font-bold">Fine ₹${b.fine}</span>` : ''}</span></li>`).join('')
         : `<p class="text-xs text-slate-500">No library books currently issued.</p>`;
       const remarksHtml = s.remarks && s.remarks.length
@@ -1062,7 +1136,7 @@
           <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Attendance</p><p class="font-extrabold ${pct<75?'text-red-600':'text-green-700'}">${pct}% (${s.attended}/${s.totalLectures})</p></div>
           <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">SGPA</p><p class="font-extrabold text-blue-950">${s.sgpa}</p></div>
           <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Fee Balance</p><p class="font-extrabold ${bal>0?'text-red-600':'text-green-700'}">₹${bal.toLocaleString()}</p></div>
-          <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Books Issued</p><p class="font-extrabold text-amber-600">${s.books ? s.books.length : 0}</p></div>
+          <div class="bg-slate-50 border rounded-xl p-2.5"><p class="text-[11px] text-slate-500">Books Issued</p><p class="font-extrabold text-amber-600">${hasBooks ? s.books.length : 0}</p></div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-blue-50/40 border border-blue-100 rounded-xl p-4 mb-4">
@@ -1099,7 +1173,9 @@
         <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t">
           <div class="flex flex-wrap gap-2">
             ${bal > 0 ? `<button onclick="clearFee(${idx}); openStudentModal(${idx});" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">Mark Fee Paid</button>` : ''}
+            ${bal > 0 ? `<button onclick="sendFeeReminderPush(${idx})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-2 rounded-xl">🔔 Fee Due Push</button>` : ''}
             <button onclick="issueBook(${idx}); openStudentModal(${idx});" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl">+ Issue Book</button>
+            ${hasBooks ? `<button onclick="sendBookReminderPush(${idx})" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold px-3 py-2 rounded-xl">📚 Book Return Push</button>` : ''}
           </div>
           <div class="flex flex-wrap gap-2">
             ${s.phone ? `<a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-xl">WhatsApp Student</a>` : ''}
@@ -1405,7 +1481,7 @@
                   <th class="p-3">Father Name</th>
                   <th class="p-3">Mother Name</th>
                   <th class="p-3">Class / Term</th>
-                  <th class="p-3">WhatsApp</th>
+                  <th class="p-3">Alert / WhatsApp</th>
                 </tr>
               </thead>
               <tbody id="staffCardsGrid">${buildStaffCardsHtml()}</tbody>
@@ -1480,9 +1556,14 @@
           <td class="p-3 text-slate-600 whitespace-nowrap">${s.mother || 'N/A'}</td>
           <td class="p-3 text-xs text-slate-700 whitespace-nowrap"><strong>${s.course || 'N/A'}</strong> • ${s.terms || ''}</td>
           <td class="p-3 whitespace-nowrap" onclick="event.stopPropagation()">
-            <a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg inline-block">
-              WhatsApp
-            </a>
+            <div class="flex items-center gap-1.5">
+              <button onclick="sendQuickStudentReminder(${i})" title="Send Fee / Book Due Push Reminder" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-lg">
+                🔔 Push
+              </button>
+              <a target="_blank" href="${waLink(s.phone, `Dear ${s.name}, Hindu College Amritsar ERP Login — Roll No: ${s.roll}, PIN: ${s.pin || '----'}. Link: https://hca-erp.vercel.app`)}" class="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg inline-block">
+                WhatsApp
+              </a>
+            </div>
           </td>
         </tr>`;
       }).join('');
