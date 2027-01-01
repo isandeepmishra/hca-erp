@@ -287,7 +287,7 @@
         { start: '13:00', end: '13:40', time: '01:00 - 01:40 PM', subject: 'Mathematics', teacher: 'Mr. Sanjay Khanna', room: '102' },
         { start: '13:40', end: '14:20', time: '01:40 - 02:20 PM', subject: 'English Communication', teacher: 'Dr. Sunita Sharma', room: '105' }
       ],
-      notice: { text: '', url: '', updatedAt: '' },
+      notice: { title: '', text: '', url: '', updatedAt: '' },
       noticeHistory: [],
       collegeOff: { isOff: false, reason: '' },
       docRequests: []
@@ -314,7 +314,8 @@
       } else if (new Date().getDay() === 0) {
         txt.textContent = 'College Closed Today — Sunday (Weekly Off)';
       } else if (db.notice && db.notice.text) {
-        txt.textContent = `${db.notice.text}` + (db.notice.updatedAt ? ` (${db.notice.updatedAt})` : '');
+        const prefix = db.notice.title ? `${db.notice.title}: ` : '';
+        txt.textContent = `${prefix}${db.notice.text}` + (db.notice.updatedAt ? ` (${db.notice.updatedAt})` : '');
       } else {
         txt.textContent = 'Welcome to Hindu College, Amritsar Smart Campus ERP Portal • Students can log in using their Roll No. & 4-digit PIN.';
       }
@@ -706,6 +707,7 @@
 
     function renderNoticeBanner() {
       if (!db.notice || !db.notice.text) return '';
+      const bannerTitle = db.notice.title || 'Principal Notice';
       const linkBtn = db.notice.url
         ? `<a href="${db.notice.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px] px-3 py-1 rounded-lg whitespace-nowrap transition">🔗 Open Link / PDF</a>`
         : '';
@@ -714,7 +716,7 @@
           <div class="flex items-start gap-2.5 text-sm">
             <span class="text-lg leading-none">📢</span>
             <div>
-              <strong class="text-xs uppercase tracking-wider text-amber-700 block">Principal Notice</strong>
+              <strong class="text-xs uppercase tracking-wider text-amber-700 block">${bannerTitle}</strong>
               <span>${db.notice.text}</span>
             </div>
           </div>
@@ -726,6 +728,10 @@
     }
 
     function publishNotice() {
+      const titleInput = document.getElementById('principalNoticeTitle');
+      const customTitle = titleInput ? titleInput.value.trim() : '';
+      const finalTitle = customTitle || '📢 Principal Notice — Hindu College';
+
       const txt = document.getElementById('principalNoticeInput').value.trim();
       if (!txt) return showToast('⚠️ Notice text likhein.');
       const urlInput = document.getElementById('principalNoticeUrl');
@@ -746,6 +752,7 @@
       const updatedAt = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ', ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
       db.notice = {
+        title: customTitle || 'Principal Notice',
         text: txt,
         url: noticeUrl,
         targetRole: targetRole,
@@ -755,6 +762,7 @@
       if (!Array.isArray(db.noticeHistory)) db.noticeHistory = [];
       db.noticeHistory.unshift({
         id: 'N_' + Date.now(),
+        title: customTitle || 'Principal Notice',
         text: txt,
         url: noticeUrl,
         targetRole: targetRole,
@@ -769,7 +777,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: '📢 Principal Notice — Hindu College',
+          title: finalTitle,
           message: txt,
           url: noticeUrl || 'https://hca-erp.vercel.app',
           targetRole: targetRole
@@ -791,7 +799,7 @@
     }
 
     function clearNotice() {
-      db.notice = { text: '', url: '', updatedAt: '' };
+      db.notice = { title: '', text: '', url: '', updatedAt: '' };
       saveDB();
       showToast('🗑️ Active notice banner hata diya gaya.');
       renderDashboard('principal');
@@ -821,6 +829,7 @@
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${roleBadges[n.targetRole] || 'bg-slate-100 text-slate-700'}">${n.targetLabel || 'All Users'}</span>
               <span class="text-[11px] text-slate-400">${n.updatedAt || ''}</span>
             </div>
+            ${n.title ? `<p class="text-xs font-bold text-blue-950">${n.title}</p>` : ''}
             <p class="text-xs sm:text-sm text-slate-800 break-words">${n.text}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -891,6 +900,13 @@
             ${db.notice && db.notice.text ? `<button onclick="clearNotice()" class="text-xs text-red-600 hover:underline font-semibold">Clear Notice</button>` : ''}
           </div>
           <div class="flex flex-col gap-2">
+            <input
+              id="principalNoticeTitle"
+              type="text"
+              value="${(db.notice && db.notice.title) ? db.notice.title.replace(/"/g, '&quot;') : ''}"
+              placeholder="Optional Notice Title (e.g. Exam Datesheet Out, Holiday Tomorrow, Urgent Meeting)"
+              class="w-full border rounded-xl px-3 py-2 text-xs font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none"
+            />
             <div class="flex flex-col sm:flex-row gap-2">
               <input
                 id="principalNoticeInput"
