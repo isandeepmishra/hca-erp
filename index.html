@@ -279,6 +279,7 @@
     };
 
     const DB_KEY = 'hca_erp_permanent_data_v1';
+    const SESSION_KEY = 'hca_erp_session_v1';
 
     function getSortedTeachers() {
       return db.teachers
@@ -447,8 +448,25 @@
       }
     }
 
+    function restoreSession() {
+      try {
+        const saved = localStorage.getItem(SESSION_KEY);
+        if (!saved) return;
+        const session = JSON.parse(saved);
+        if (session && session.role) {
+          activeStudentRoll = session.studentRoll || null;
+          document.getElementById('welcomeScreen').classList.add('hidden');
+          document.getElementById('appShell').classList.remove('hidden');
+          switchRoleDirect(session.role);
+        }
+      } catch (e) {
+        console.error('Session restore error:', e);
+      }
+    }
+
     loadLocalDB();
     updateHomeNotice();
+    restoreSession();
 
     CLOUD_DOC.onSnapshot((doc) => {
       if (doc.exists) {
@@ -543,6 +561,7 @@
     function logout() {
       db.currentRole = null;
       activeStudentRoll = null;
+      localStorage.removeItem(SESSION_KEY);
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('welcomeScreen').classList.remove('hidden');
       updateHomeNotice();
@@ -550,6 +569,10 @@
 
     function switchRoleDirect(role) {
       db.currentRole = role;
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        role: role,
+        studentRoll: activeStudentRoll || null
+      }));
       document.getElementById('roleSwitcher').value = role;
       document.getElementById('roleBadge').textContent = role.toUpperCase();
       renderDashboard(role);
