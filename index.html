@@ -428,7 +428,7 @@
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed.students)) db.students = parsed.students;
           if (Array.isArray(parsed.teachers)) db.teachers = parsed.teachers;
-          if (Array.isArray(parsed.timetable)) db.timetable = parsed.timetable;
+          // Purana localStorage timetable override hata diya gaya hai
           if (parsed.notice) db.notice = parsed.notice;
           if (Array.isArray(parsed.docRequests)) db.docRequests = parsed.docRequests;
         }
@@ -445,10 +445,7 @@
         const data = doc.data();
         if (Array.isArray(data.students)) db.students = data.students;
         if (Array.isArray(data.teachers)) db.teachers = data.teachers;
-        // Purana Firebase timetable override na kare
-if (Array.isArray(data.timetable) && data.timetable.length && data.timetable[0].start) {
-  db.timetable = data.timetable;
-}
+        // Purana Firebase timetable override hata diya gaya hai
         if (data.notice) db.notice = data.notice;
         if (Array.isArray(data.docRequests)) db.docRequests = data.docRequests;
         try { localStorage.setItem(DB_KEY, JSON.stringify(data)); } catch (e) {}
