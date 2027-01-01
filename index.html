@@ -264,9 +264,9 @@
       students: [],
       teachers: [],
       timetable: [
-        { time: '09:30 - 10:20 AM', subject: 'Data Structures', teacher: 'Prof. Rajesh Verma', room: 'Lab 2', status: 'Live Now' },
-        { time: '10:20 - 11:10 AM', subject: 'Operating Systems', teacher: 'Dr. Sunita Sharma', room: '104', status: 'Upcoming' },
-        { time: '11:10 - 12:00 PM', subject: 'Corporate Accounting', teacher: 'Dr. Anil Khanna', room: '201', status: 'Upcoming' }
+        { start: '09:00', end: '09:40', time: '09:00 - 09:40 AM', subject: 'Data Structures', teacher: 'Prof. Rajesh Verma', room: 'Lab 2' },
+        { start: '09:40', end: '10:20', time: '09:40 - 10:20 AM', subject: 'Operating Systems', teacher: 'Dr. Sunita Sharma', room: '104' },
+        { start: '10:20', end: '11:00', time: '10:20 - 11:00 AM', subject: 'Corporate Accounting', teacher: 'Dr. Anil Khanna', room: '201' }
       ],
       notice: { text: '', updatedAt: '' },
       docRequests: []
@@ -641,7 +641,6 @@
       const f = window.principalFilter;
       const totalCollected = db.students.reduce((s, x) => s + (x.paidFee || 0), 0);
       const totalPending = db.students.reduce((s, x) => s + ((x.totalFee || 0) - (x.paidFee || 0)), 0);
-      const issuedBooks = db.students.reduce((s, x) => s + (x.books ? x.books.length : 0), 0);
       const pendingDocs = (db.docRequests || []).filter(r => r.status === 'Pending').length;
 
       const classes = [...new Set(db.students.map(s => (s.course || '').trim()).filter(Boolean))].sort();
@@ -1440,13 +1439,49 @@
     }
 
     // =========================================================
-    // STUDENT DASHBOARD (WITH DMC / BONAFIDE REQUEST BOX)
+    // STUDENT DASHBOARD (AUTO-LIVE 40-MIN TIMETABLE + DOCS)
     // =========================================================
     function renderStudent() {
       const s = activeStudentRoll
         ? db.students.find(x => String(x.roll).trim() === String(activeStudentRoll).trim())
         : db.students[0];
-      const tt = db.timetable.map(t => `<div class="p-3 border-b flex justify-between items-center"><div><p class="font-bold text-sm text-blue-950">${t.subject}</p><p class="text-xs text-slate-500">${t.time} • ${t.teacher} • Room ${t.room}</p></div><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status==='Live Now'?'bg-green-100 text-green-700':'bg-slate-100 text-slate-600'}">${t.status}</span></div>`).join('');
+
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const toMins = (hhmm) => {
+        if (!hhmm) return -1;
+        const [h, m] = hhmm.split(':').map(Number);
+        return h * 60 + m;
+      };
+
+      const tt = db.timetable.map(t => {
+        const sMin = toMins(t.start);
+        const eMin = toMins(t.end);
+        let status = 'Upcoming';
+        let badgeCls = 'bg-slate-100 text-slate-600';
+
+        if (sMin !== -1 && eMin !== -1) {
+          if (nowMins >= sMin && nowMins < eMin) {
+            status = 'Live Now';
+            badgeCls = 'bg-green-100 text-green-700 animate-pulse';
+          } else if (nowMins >= eMin) {
+            status = 'Completed';
+            badgeCls = 'bg-red-50 text-red-500';
+          }
+        } else if (t.status === 'Live Now') {
+          status = 'Live Now';
+          badgeCls = 'bg-green-100 text-green-700';
+        }
+
+        return `<div class="p-3 border-b flex justify-between items-center">
+          <div>
+            <p class="font-bold text-sm text-blue-950">${t.subject}</p>
+            <p class="text-xs text-slate-500">${t.time} • ${t.teacher} • Room ${t.room}</p>
+          </div>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeCls}">${status}</span>
+        </div>`;
+      }).join('');
+
       const sortedTeachers = getSortedTeachers();
       const dir = sortedTeachers.length
         ? sortedTeachers.map(({ t, idx }) => `
