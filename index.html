@@ -15,7 +15,6 @@
   <!-- OneSignal Web Push Notifications -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
-  
    window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function(OneSignal) {
       await OneSignal.init({
@@ -582,12 +581,22 @@
       updateHomeNotice();
     }
 
+    function setOneSignalRoleTag(role) {
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      OneSignalDeferred.push(function(OneSignal) {
+        if (!OneSignal || !OneSignal.User || !OneSignal.User.addTag) return;
+        const tagValue = role === 'staff' ? 'non_teaching' : role;
+        OneSignal.User.addTag('role', tagValue);
+      });
+    }
+
     function switchRoleDirect(role) {
       db.currentRole = role;
       localStorage.setItem(SESSION_KEY, JSON.stringify({
         role: role,
         studentRoll: activeStudentRoll || null
       }));
+      setOneSignalRoleTag(role);
       document.getElementById('roleSwitcher').value = role;
       document.getElementById('roleBadge').textContent = role.toUpperCase();
       renderDashboard(role);
@@ -676,27 +685,39 @@
     function publishNotice() {
       const txt = document.getElementById('principalNoticeInput').value.trim();
       if (!txt) return showToast('⚠️ Notice text likhein.');
+      const targetEl = document.getElementById('principalNoticeTarget');
+      const targetRole = targetEl ? targetEl.value : 'all';
+      const targetLabels = {
+        all: 'All Users',
+        student: 'Students Only',
+        teacher: 'Teaching Staff',
+        non_teaching: 'Non-Teaching Staff'
+      };
+      const targetLabel = targetLabels[targetRole] || 'All Users';
+
       const now = new Date();
       db.notice = {
         text: txt,
+        targetRole: targetRole,
         updatedAt: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ', ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
       };
       saveDB();
 
-      // Sabhi subscribed mobiles par OneSignal Push Notification bhejein
+      // Target group ke mobile par OneSignal Push Notification bhejein
       fetch('/api/send-notice', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: '📢 Principal Notice — Hindu College',
           message: txt,
-          url: 'https://hca-erp.vercel.app'
+          url: 'https://hca-erp.vercel.app',
+          targetRole: targetRole
         })
       })
       .then(r => r.json())
       .then(res => {
         if (res && res.success) {
-          showToast('📢 Notice publish ho gaya aur sabke mobile par push notification chala gaya!');
+          showToast(`📢 Notice publish ho gaya aur <strong>${targetLabel}</strong> ko push notification chala gaya!`);
         } else {
           showToast('📢 Notice app par live hai (Push check karein).');
         }
@@ -772,6 +793,12 @@
               placeholder="e.g. Tomorrow college will remain closed due to..."
               class="flex-1 border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-900 focus:outline-none"
             />
+            <select id="principalNoticeTarget" class="border rounded-xl px-3 py-2 text-xs font-semibold bg-white text-blue-950 focus:ring-2 focus:ring-blue-900 focus:outline-none">
+              <option value="all">👥 All Users</option>
+              <option value="student">🎓 Students Only</option>
+              <option value="teacher">👨‍🏫 Teaching Staff</option>
+              <option value="non_teaching">🏢 Non-Teaching Staff</option>
+            </select>
             <button onclick="publishNotice()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl whitespace-nowrap">
               Publish Notice
             </button>
