@@ -677,7 +677,29 @@
         updatedAt: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ', ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
       };
       saveDB();
-      showToast('📢 Notice publish ho gaya aur home screen + sabhi dashboards par live hai!');
+
+      // Sabhi subscribed mobiles par OneSignal Push Notification bhejein
+      fetch('/api/send-notice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: '📢 Principal Notice — Hindu College',
+          message: txt,
+          url: 'https://hca-erp.vercel.app'
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.success) {
+          showToast('📢 Notice publish ho gaya aur sabke mobile par push notification chala gaya!');
+        } else {
+          showToast('📢 Notice app par live hai (Push check karein).');
+        }
+      })
+      .catch(() => {
+        showToast('📢 Notice app par live hai.');
+      });
+
       renderDashboard('principal');
     }
 
