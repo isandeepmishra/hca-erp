@@ -38,7 +38,7 @@
           <h2 class="text-xl font-bold text-blue-950">👨‍🏫 Know Your Teachers</h2>
           <p class="text-xs text-slate-500">Hindu College, Amritsar • Click any card for full details</p>
         </div>
-        <button onclick="closeFacultyModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
+        <button onclick="closeFacultyModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">&times;</button>
       </div>
       <div id="publicFacultyList" class="grid sm:grid-cols-2 gap-3"></div>
     </div>
@@ -61,7 +61,7 @@
           <h2 id="pinModalTitle" class="text-xl font-bold text-blue-950">Enter Access PIN</h2>
           <p class="text-xs text-slate-500">Hindu College, Amritsar • Protected Portal</p>
         </div>
-        <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
+        <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">&times;</button>
       </div>
       <div class="space-y-4">
         <div id="rollNoGroup" class="hidden">
@@ -111,7 +111,7 @@
       </span>
       <div class="flex-1 overflow-hidden">
         <div class="animate-marquee text-xs font-bold text-slate-950">
-          <span id="homeNoticeText">Welcome to Hindu College, Amritsar Smart Campus ERP Portal • Students can log in using their Roll No. & 4-digit PIN.</span>
+          <span id="homeNoticeText">Welcome to Hindu College, Amritsar Smart Campus ERP Portal • Students can log in using their Roll No. &amp; 4-digit PIN.</span>
         </div>
       </div>
     </div>
@@ -156,17 +156,17 @@
         <button onclick="openLogin('principal')" class="bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/20 rounded-2xl p-4 transition duration-200 flex flex-col items-center gap-2">
           <span class="text-3xl">🏛️</span>
           <span class="font-bold text-sm">Principal</span>
-          <span class="text-[11px] opacity-80">360° Analytics & Reports</span>
+          <span class="text-[11px] opacity-80">360° Analytics &amp; Reports</span>
         </button>
         <button onclick="openLogin('teacher')" class="bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/20 rounded-2xl p-4 transition duration-200 flex flex-col items-center gap-2">
           <span class="text-3xl">👨‍🏫</span>
           <span class="font-bold text-sm">Teacher</span>
-          <span class="text-[11px] opacity-80">Attendance & Profile</span>
+          <span class="text-[11px] opacity-80">Attendance &amp; Profile</span>
         </button>
         <button onclick="openLogin('staff')" class="bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/20 rounded-2xl p-4 transition duration-200 flex flex-col items-center gap-2">
           <span class="text-3xl">🏢</span>
-          <span class="font-bold text-sm">Office & Library</span>
-          <span class="text-[11px] opacity-80">Fees, DMC & Books</span>
+          <span class="font-bold text-sm">Office &amp; Library</span>
+          <span class="text-[11px] opacity-80">Fees, DMC &amp; Books</span>
         </button>
         <button onclick="openLogin('student')" class="bg-white/10 hover:bg-amber-400 hover:text-slate-950 border border-white/20 rounded-2xl p-4 transition duration-200 flex flex-col items-center gap-2">
           <span class="text-3xl">🎓</span>
@@ -216,7 +216,7 @@
           <select id="roleSwitcher" onchange="openLogin(this.value)" class="bg-blue-900 text-white text-xs border border-blue-700 rounded-lg px-2 py-1.5">
             <option value="principal">Principal View</option>
             <option value="teacher">Teacher View</option>
-            <option value="staff">Office & Library</option>
+            <option value="staff">Office &amp; Library</option>
             <option value="student">Student View</option>
           </select>
           <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Home</button>
@@ -268,7 +268,8 @@
         { time: '10:20 - 11:10 AM', subject: 'Operating Systems', teacher: 'Dr. Sunita Sharma', room: '104', status: 'Upcoming' },
         { time: '11:10 - 12:00 PM', subject: 'Corporate Accounting', teacher: 'Dr. Anil Khanna', room: '201', status: 'Upcoming' }
       ],
-      notice: { text: '', updatedAt: '' }
+      notice: { text: '', updatedAt: '' },
+      docRequests: []
     };
 
     const DB_KEY = 'hca_erp_permanent_data_v1';
@@ -306,7 +307,7 @@
       const sorted = getSortedTeachers();
       const list = document.getElementById('publicFacultyList');
       if (!sorted.length) {
-        list.innerHTML = `<div class="sm:col-span-2 text-center py-8 text-sm text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office & Library → + Add Teacher</strong> se teachers add karein.</div>`;
+        list.innerHTML = `<div class="sm:col-span-2 text-center py-8 text-sm text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office &amp; Library → + Add Teacher</strong> se teachers add karein.</div>`;
       } else {
         list.innerHTML = sorted.map(({ t, idx }) => `
           <button onclick="openTeacherDetailModal(${idx})" class="text-left p-3.5 bg-slate-50 hover:bg-blue-50/70 border border-slate-200 hover:border-blue-300 rounded-xl flex items-start gap-3 transition cursor-pointer w-full">
@@ -341,7 +342,7 @@
               ${t.dept ? `<p class="text-xs text-slate-500 mt-1">${t.dept}</p>` : ''}
             </div>
           </div>
-          <button onclick="closeTeacherDetailModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
+          <button onclick="closeTeacherDetailModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">&times;</button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4 text-xs">
@@ -402,6 +403,7 @@
         teachers: db.teachers,
         timetable: db.timetable,
         notice: db.notice,
+        docRequests: db.docRequests || [],
         updatedAt: new Date().toISOString()
       };
       try {
@@ -428,6 +430,7 @@
           if (Array.isArray(parsed.teachers)) db.teachers = parsed.teachers;
           if (Array.isArray(parsed.timetable)) db.timetable = parsed.timetable;
           if (parsed.notice) db.notice = parsed.notice;
+          if (Array.isArray(parsed.docRequests)) db.docRequests = parsed.docRequests;
         }
       } catch (e) {
         console.error('Local load error:', e);
@@ -444,6 +447,7 @@
         if (Array.isArray(data.teachers)) db.teachers = data.teachers;
         if (Array.isArray(data.timetable)) db.timetable = data.timetable;
         if (data.notice) db.notice = data.notice;
+        if (Array.isArray(data.docRequests)) db.docRequests = data.docRequests;
         try { localStorage.setItem(DB_KEY, JSON.stringify(data)); } catch (e) {}
         setCloudStatus('☁️ Live Synced');
         updateHomeNotice();
@@ -544,6 +548,48 @@
       return `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
     }
 
+    // =========================================================
+    // DMC / BONAFIDE CERTIFICATE REQUEST & APPROVAL FUNCTIONS
+    // =========================================================
+    function submitDocRequest(roll) {
+      const s = db.students.find(x => String(x.roll).trim() === String(roll).trim());
+      if (!s) return showToast('⚠️ Student record nahi mila.');
+      const type = document.getElementById('docReqType').value;
+      const note = document.getElementById('docReqNote').value.trim();
+
+      if (!Array.isArray(db.docRequests)) db.docRequests = [];
+      const req = {
+        id: 'REQ_' + Date.now(),
+        roll: s.roll,
+        name: s.name,
+        course: s.course || '',
+        type,
+        note,
+        status: 'Pending',
+        date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+      };
+      db.docRequests.unshift(req);
+      s.docStatus = `${type} (Pending)`;
+      saveDB();
+      showToast(`✅ <strong>${type}</strong> ki request Office ko bhej di gayi hai!`);
+      renderDashboard('student');
+    }
+
+    function updateDocRequestStatus(reqId, newStatus) {
+      if (!Array.isArray(db.docRequests)) return;
+      const req = db.docRequests.find(r => r.id === reqId);
+      if (!req) return;
+      req.status = newStatus;
+
+      const s = db.students.find(x => String(x.roll).trim() === String(req.roll).trim());
+      if (s) {
+        s.docStatus = `${req.type} (${newStatus})`;
+      }
+      saveDB();
+      showToast(`✅ ${req.name} ki <strong>${req.type}</strong> request <strong>${newStatus}</strong> mark ho gayi.`);
+      renderDashboard(db.currentRole || 'staff');
+    }
+
     function renderNoticeBanner() {
       if (!db.notice || !db.notice.text) return '';
       return `
@@ -596,6 +642,7 @@
       const totalCollected = db.students.reduce((s, x) => s + (x.paidFee || 0), 0);
       const totalPending = db.students.reduce((s, x) => s + ((x.totalFee || 0) - (x.paidFee || 0)), 0);
       const issuedBooks = db.students.reduce((s, x) => s + (x.books ? x.books.length : 0), 0);
+      const pendingDocs = (db.docRequests || []).filter(r => r.status === 'Pending').length;
 
       const classes = [...new Set(db.students.map(s => (s.course || '').trim()).filter(Boolean))].sort();
       const terms = [...new Set(
@@ -613,27 +660,27 @@
           <h2 class="text-xl font-bold text-blue-950">Principal 360° Executive Dashboard</h2>
           <div class="flex gap-2">
             <button onclick="exportExcel()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl">📤 Export Excel</button>
-            <button onclick="switchRoleDirect('staff')" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add / Import Students</button>
+            <button onclick="switchRoleDirect('staff')" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add / Manage Office</button>
           </div>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Active Students</p><p class="text-2xl font-extrabold text-blue-950">${db.students.length}</p></div>
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Fees Collected</p><p class="text-2xl font-extrabold text-green-700">₹${totalCollected.toLocaleString()}</p></div>
           <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Pending Fees</p><p class="text-2xl font-extrabold text-red-600">₹${totalPending.toLocaleString()}</p></div>
-          <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Library Books Issued</p><p class="text-2xl font-extrabold text-amber-600">${issuedBooks}</p></div>
+          <div class="bg-white p-4 rounded-2xl shadow-sm border"><p class="text-xs text-slate-500">Pending DMC / Bonafide</p><p class="text-2xl font-extrabold ${pendingDocs > 0 ? 'text-orange-600' : 'text-amber-600'}">${pendingDocs}</p></div>
         </div>
 
         <!-- PRINCIPAL NOTICE BROADCAST BOX -->
         <div class="bg-white rounded-2xl shadow-sm border p-4 mb-5">
           <div class="flex items-center justify-between gap-2 mb-2">
-            <h3 class="text-sm font-bold text-blue-950">📢 Broadcast Notice (Visible on Home Screen & All Dashboards)</h3>
+            <h3 class="text-sm font-bold text-blue-950">📢 Broadcast Notice (Visible on Home Screen &amp; All Dashboards)</h3>
             ${db.notice && db.notice.text ? `<button onclick="clearNotice()" class="text-xs text-red-600 hover:underline font-semibold">Clear Notice</button>` : ''}
           </div>
           <div class="flex flex-col sm:flex-row gap-2">
             <input
               id="principalNoticeInput"
               type="text"
-              value="${(db.notice && db.notice.text) ? db.notice.text.replace(/"/g, '"') : ''}"
+              value="${(db.notice && db.notice.text) ? db.notice.text.replace(/"/g, '&quot;') : ''}"
               placeholder="e.g. Tomorrow college will remain closed due to..."
               class="flex-1 border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-900 focus:outline-none"
             />
@@ -665,7 +712,7 @@
             <table class="w-full text-sm text-left">
               <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
-                  <th class="p-3">Student</th><th class="p-3">Lectures / Att.</th><th class="p-3">SGPA</th><th class="p-3">Fee Balance</th><th class="p-3">Library & Docs</th><th class="p-3">Alert</th>
+                  <th class="p-3">Student</th><th class="p-3">Lectures / Att.</th><th class="p-3">SGPA</th><th class="p-3">Fee Balance</th><th class="p-3">Library &amp; Docs</th><th class="p-3">Alert</th>
                 </tr>
               </thead>
               <tbody id="principalTableBody">${buildPrincipalRowsHtml()}</tbody>
@@ -695,7 +742,7 @@
       }, 0);
 
       if (db.students.length === 0) {
-        return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Abhi koi student data nahi hai. <strong>Office & Library</strong> mein jakar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> se data add karein.</td></tr>`;
+        return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Abhi koi student data nahi hai. <strong>Office &amp; Library</strong> mein jakar <strong>+ Add Student</strong> ya <strong>📥 Import Excel</strong> se data add karein.</td></tr>`;
       }
       if (filtered.length === 0) {
         return `<tr><td colspan="6" class="p-8 text-center text-slate-500 text-sm">Is filter ya Roll No. se koi student nahi mila.</td></tr>`;
@@ -762,7 +809,7 @@
               <p class="text-xs text-slate-500">${s.course || 'N/A'} • ${s.terms || 'N/A'}</p>
             </div>
           </div>
-          <button onclick="closeStudentModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">×</button>
+          <button onclick="closeStudentModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">&times;</button>
         </div>
 
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 my-4 text-center">
@@ -832,7 +879,7 @@
             <div><p class="font-semibold text-sm">${s.roll} - ${s.name}</p><p class="text-xs text-slate-500">Lectures: ${s.attended}/${s.totalLectures}</p></div>
             <button onclick="markPresent(${i})" class="bg-blue-900 hover:bg-blue-950 text-white text-xs px-3 py-1.5 rounded-lg">+1 Present</button>
           </div>`).join('')
-        : `<p class="text-xs text-slate-500 p-3">Abhi koi student nahi hai. Pehle <strong>Office & Library</strong> se students add ya Excel import karein.</p>`;
+        : `<p class="text-xs text-slate-500 p-3">Abhi koi student nahi hai. Pehle <strong>Office &amp; Library</strong> se students add ya Excel import karein.</p>`;
 
       const firstTeacher = db.teachers[0];
       const profileBox = firstTeacher
@@ -844,10 +891,10 @@
             <textarea id="tMeet" maxlength="2000" rows="3" class="w-full border rounded-lg px-3 py-2" placeholder="Additional details (up to 2000 characters)">${firstTeacher.meet || ''}</textarea>
             <button onclick="saveTeacherProfile()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2 rounded-lg">Save Profile</button>
           </div>`
-        : `<p class="text-xs text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office & Library → + Add Teacher</strong> se pehle teachers add karein.</p>`;
+        : `<p class="text-xs text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office &amp; Library → + Add Teacher</strong> se pehle teachers add karein.</p>`;
 
       return `
-        <h2 class="text-xl font-bold text-blue-950 mb-4">Teacher Panel — Attendance & Know Your Teachers Profile</h2>
+        <h2 class="text-xl font-bold text-blue-950 mb-4">Teacher Panel — Attendance &amp; Know Your Teachers Profile</h2>
         <div class="grid md:grid-cols-2 gap-6">
           <div class="bg-white rounded-2xl shadow-sm border p-4"><h3 class="font-bold text-blue-950 mb-3">Quick Attendance Marking</h3>${list}</div>
           <div class="bg-white rounded-2xl shadow-sm border p-4">
@@ -873,12 +920,12 @@
       db.teachers[0].subjects = document.getElementById('tSub').value;
       db.teachers[0].meet = document.getElementById('tMeet').value;
       saveDB();
-      showToast('✅ Teacher profile updated & synced to cloud!');
+      showToast('✅ Teacher profile updated &amp; synced to cloud!');
       renderDashboard('teacher');
     }
 
     // =========================================================
-    // OFFICE & LIBRARY DASHBOARD (STUDENTS + TEACHERS LIST)
+    // OFFICE & LIBRARY DASHBOARD (STUDENTS + DOCS + TEACHERS)
     // =========================================================
     function buildStaffTeachersHtml() {
       const sorted = getSortedTeachers();
@@ -913,6 +960,67 @@
       renderDashboard('staff');
     }
 
+    function buildDocRequestsPanelHtml() {
+      const reqs = db.docRequests || [];
+      const pending = reqs.filter(r => r.status === 'Pending');
+      if (!reqs.length) return '';
+
+      const rows = reqs.map(r => {
+        const badge = r.status === 'Approved'
+          ? 'bg-emerald-100 text-emerald-800'
+          : r.status === 'Rejected'
+            ? 'bg-red-100 text-red-700'
+            : 'bg-amber-100 text-amber-800';
+        return `
+          <tr class="border-b last:border-b-0 hover:bg-orange-50/40">
+            <td class="p-3 whitespace-nowrap">
+              <div class="font-bold text-blue-950">${r.name}</div>
+              <div class="text-[11px] text-slate-500">Roll: ${r.roll} • ${r.course}</div>
+            </td>
+            <td class="p-3">
+              <div class="font-semibold text-slate-800">${r.type}</div>
+              ${r.note ? `<div class="text-[11px] text-slate-500">${r.note}</div>` : ''}
+            </td>
+            <td class="p-3 text-xs text-slate-500 whitespace-nowrap">${r.date || ''}</td>
+            <td class="p-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badge}">${r.status}</span></td>
+            <td class="p-3 whitespace-nowrap">
+              ${r.status === 'Pending'
+                ? `<div class="flex gap-1.5">
+                     <button onclick="updateDocRequestStatus('${r.id}', 'Approved')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1 rounded-lg">Approve</button>
+                     <button onclick="updateDocRequestStatus('${r.id}', 'Rejected')" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-2.5 py-1 rounded-lg">Reject</button>
+                   </div>`
+                : `<span class="text-[11px] text-slate-400 font-semibold">Processed</span>`}
+            </td>
+          </tr>`;
+      }).join('');
+
+      return `
+        <div class="bg-white rounded-2xl shadow-sm border-2 ${pending.length > 0 ? 'border-orange-400' : 'border-slate-200'} overflow-hidden mb-6">
+          <div class="p-4 ${pending.length > 0 ? 'bg-orange-50' : 'bg-slate-50'} border-b flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">📄</span>
+              <span class="font-bold text-blue-950 text-sm">DMC / Bonafide Certificate Requests</span>
+              ${pending.length > 0 ? `<span class="bg-orange-500 text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full animate-pulse">${pending.length} Pending</span>` : ''}
+            </div>
+            <span class="text-[11px] text-slate-500">Approve ya Reject karein</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th class="p-3">Student</th>
+                  <th class="p-3">Document / Note</th>
+                  <th class="p-3">Date</th>
+                  <th class="p-3">Status</th>
+                  <th class="p-3">Clerk Action</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
     function renderStaff() {
       const f = window.staffFilter;
 
@@ -929,7 +1037,7 @@
 
       return `
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 class="text-xl font-bold text-blue-950">Clerical Office & Library Desk</h2>
+          <h2 class="text-xl font-bold text-blue-950">Clerical Office &amp; Library Desk</h2>
           <div class="flex flex-wrap gap-2">
             <button onclick="toggleForm('studentFormBox')" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add Student</button>
             <button onclick="toggleForm('teacherFormBox')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl">+ Add Teacher</button>
@@ -938,6 +1046,8 @@
             <button onclick="exportExcel()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl">📤 Export Excel</button>
           </div>
         </div>
+
+        ${buildDocRequestsPanelHtml()}
 
         <div class="bg-white rounded-2xl shadow-sm border p-4 mb-5">
           <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
@@ -1084,10 +1194,15 @@
         </td></tr>`;
       }
 
-      return filtered.map(({ s, i }) => `
+      return filtered.map(({ s, i }) => {
+        const hasPendingDoc = (db.docRequests || []).some(r => String(r.roll).trim() === String(s.roll).trim() && r.status === 'Pending');
+        const docBadge = hasPendingDoc
+          ? `<span class="ml-1.5 inline-block bg-orange-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Doc Req!</span>`
+          : '';
+        return `
         <tr onclick="openStudentModal(${i})" class="border-b hover:bg-blue-50/70 cursor-pointer transition">
           <td class="p-3 font-bold text-blue-950 whitespace-nowrap">${s.roll}</td>
-          <td class="p-3 font-semibold text-slate-800 whitespace-nowrap">${s.name}</td>
+          <td class="p-3 font-semibold text-slate-800 whitespace-nowrap">${s.name}${docBadge}</td>
           <td class="p-3 text-slate-600 whitespace-nowrap">${s.father || 'N/A'}</td>
           <td class="p-3 text-slate-600 whitespace-nowrap">${s.mother || 'N/A'}</td>
           <td class="p-3 text-xs text-slate-700 whitespace-nowrap"><strong>${s.course || 'N/A'}</strong> • ${s.terms || ''}</td>
@@ -1096,7 +1211,8 @@
               WhatsApp
             </a>
           </td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
     }
 
     function applyStaffFilter(key, val) {
@@ -1324,7 +1440,7 @@
     }
 
     // =========================================================
-    // STUDENT DASHBOARD
+    // STUDENT DASHBOARD (WITH DMC / BONAFIDE REQUEST BOX)
     // =========================================================
     function renderStudent() {
       const s = activeStudentRoll
@@ -1349,13 +1465,34 @@
         return `
           <h2 class="text-xl font-bold text-blue-950 mb-4">Student Dashboard</h2>
           <div class="bg-white rounded-2xl border p-6 text-center text-sm text-slate-500 mb-6">
-            Abhi koi student data add nahi hua hai. Pehle <strong>Office & Library</strong> se students add ya Excel import karein.
+            Abhi koi student data add nahi hua hai. Pehle <strong>Office &amp; Library</strong> se students add ya Excel import karein.
           </div>
           <div class="grid md:grid-cols-2 gap-6">
             <div class="bg-white rounded-2xl border overflow-hidden"><div class="p-4 border-b font-bold text-blue-950">Today's Timetable</div>${tt}</div>
             <div class="bg-white rounded-2xl border p-4"><h3 class="font-bold text-blue-950 mb-3">Know Your Teachers</h3><div class="space-y-3">${dir}</div></div>
           </div>`;
       }
+
+      const myReqs = (db.docRequests || []).filter(r => String(r.roll).trim() === String(s.roll).trim());
+      const myReqsHtml = myReqs.length
+        ? `<div class="mt-3 space-y-2">
+            ${myReqs.map(r => {
+              const badge = r.status === 'Approved'
+                ? 'bg-emerald-100 text-emerald-800'
+                : r.status === 'Rejected'
+                  ? 'bg-red-100 text-red-700'
+                  : 'bg-amber-100 text-amber-800';
+              return `<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border rounded-xl px-3 py-2 text-xs">
+                <div>
+                  <strong class="text-blue-950">${r.type}</strong>
+                  ${r.note ? `<span class="text-slate-500"> • ${r.note}</span>` : ''}
+                  <div class="text-[10px] text-slate-400">${r.date || ''}</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full font-bold ${badge}">${r.status === 'Approved' ? 'Approved (Ready)' : r.status}</span>
+              </div>`;
+            }).join('')}
+          </div>`
+        : `<p class="text-xs text-slate-400 mt-2">Abhi koi certificate request nahi bheji hai.</p>`;
 
       const pct = s.totalLectures ? Math.round((s.attended / s.totalLectures) * 100) : 0;
       const bal = (s.totalFee || 0) - (s.paidFee || 0);
@@ -1367,6 +1504,24 @@
           <div class="bg-white p-4 rounded-2xl border"><p class="text-xs text-slate-500">SGPA</p><p class="text-2xl font-extrabold text-blue-950">${s.sgpa}</p></div>
           <div class="bg-white p-4 rounded-2xl border"><p class="text-xs text-slate-500">Library Books</p><p class="text-2xl font-extrabold text-amber-600">${s.books ? s.books.length : 0}</p></div>
         </div>
+
+        <!-- DMC / BONAFIDE CERTIFICATE REQUEST SECTION -->
+        <div class="bg-white rounded-2xl shadow-sm border p-4 mb-6">
+          <h3 class="font-bold text-blue-950 text-sm mb-3">📄 Request DMC / Bonafide Certificate</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-sm">
+            <select id="docReqType" class="border rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none">
+              <option value="DMC (Detailed Marks Card)">DMC (Detailed Marks Card)</option>
+              <option value="Bonafide Certificate">Bonafide Certificate</option>
+              <option value="Character Certificate">Character Certificate</option>
+            </select>
+            <input id="docReqNote" type="text" placeholder="Optional note (e.g. Sem / purpose)" class="border rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-900 focus:outline-none" />
+            <button onclick="submitDocRequest('${s.roll}')" class="bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition">
+              Send Request to Office
+            </button>
+          </div>
+          ${myReqsHtml}
+        </div>
+
         <div class="grid md:grid-cols-2 gap-6">
           <div class="bg-white rounded-2xl border overflow-hidden"><div class="p-4 border-b font-bold text-blue-950">Today's Timetable</div>${tt}</div>
           <div class="bg-white rounded-2xl border p-4"><h3 class="font-bold text-blue-950 mb-3">Know Your Teachers</h3><div class="space-y-3">${dir}</div></div>
