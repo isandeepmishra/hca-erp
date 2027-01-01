@@ -445,7 +445,10 @@
         const data = doc.data();
         if (Array.isArray(data.students)) db.students = data.students;
         if (Array.isArray(data.teachers)) db.teachers = data.teachers;
-        if (Array.isArray(data.timetable)) db.timetable = data.timetable;
+        // Purana Firebase timetable override na kare
+if (Array.isArray(data.timetable) && data.timetable.length && data.timetable[0].start) {
+  db.timetable = data.timetable;
+}
         if (data.notice) db.notice = data.notice;
         if (Array.isArray(data.docRequests)) db.docRequests = data.docRequests;
         try { localStorage.setItem(DB_KEY, JSON.stringify(data)); } catch (e) {}
