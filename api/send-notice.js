@@ -16,7 +16,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         app_id: '33018aaa-c80e-4493-bdc2-cbff04928b16',
         target_channel: 'push',
-        included_segments: ['Subscribed Users'],
+        included_segments: ["Total Subscriptions"],
         headings: { en: title || 'Principal Notice — Hindu College, Amritsar' },
         contents: { en: message },
         url: url || 'https://hca-erp.vercel.app'
