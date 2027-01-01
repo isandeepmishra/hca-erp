@@ -287,7 +287,7 @@
         { start: '13:00', end: '13:40', time: '01:00 - 01:40 PM', subject: 'Mathematics', teacher: 'Mr. Sanjay Khanna', room: '102' },
         { start: '13:40', end: '14:20', time: '01:40 - 02:20 PM', subject: 'English Communication', teacher: 'Dr. Sunita Sharma', room: '105' }
       ],
-      notice: { text: '', updatedAt: '' },
+      notice: { text: '', url: '', updatedAt: '' },
       collegeOff: { isOff: false, reason: '' },
       docRequests: []
     };
@@ -669,6 +669,9 @@
 
     function renderNoticeBanner() {
       if (!db.notice || !db.notice.text) return '';
+      const linkBtn = db.notice.url
+        ? `<a href="${db.notice.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px] px-3 py-1 rounded-lg whitespace-nowrap transition">🔗 Open Link / PDF</a>`
+        : '';
       return `
         <div class="mb-5 bg-amber-50 border-l-4 border-amber-500 text-amber-950 p-3.5 rounded-r-xl shadow-sm flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-start gap-2.5 text-sm">
@@ -678,13 +681,20 @@
               <span>${db.notice.text}</span>
             </div>
           </div>
-          ${db.notice.updatedAt ? `<span class="text-[11px] text-amber-700/80 whitespace-nowrap">${db.notice.updatedAt}</span>` : ''}
+          <div class="flex items-center gap-2 ml-auto">
+            ${linkBtn}
+            ${db.notice.updatedAt ? `<span class="text-[11px] text-amber-700/80 whitespace-nowrap">${db.notice.updatedAt}</span>` : ''}
+          </div>
         </div>`;
     }
 
     function publishNotice() {
       const txt = document.getElementById('principalNoticeInput').value.trim();
       if (!txt) return showToast('⚠️ Notice text likhein.');
+      const urlInput = document.getElementById('principalNoticeUrl');
+      const rawUrl = urlInput ? urlInput.value.trim() : '';
+      const noticeUrl = rawUrl ? (rawUrl.startsWith('http://') || rawUrl.startsWith('https://') ? rawUrl : 'https://' + rawUrl) : '';
+
       const targetEl = document.getElementById('principalNoticeTarget');
       const targetRole = targetEl ? targetEl.value : 'all';
       const targetLabels = {
@@ -698,6 +708,7 @@
       const now = new Date();
       db.notice = {
         text: txt,
+        url: noticeUrl,
         targetRole: targetRole,
         updatedAt: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ', ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
       };
@@ -710,7 +721,7 @@
         body: JSON.stringify({
           title: '📢 Principal Notice — Hindu College',
           message: txt,
-          url: 'https://hca-erp.vercel.app',
+          url: noticeUrl || 'https://hca-erp.vercel.app',
           targetRole: targetRole
         })
       })
@@ -730,7 +741,7 @@
     }
 
     function clearNotice() {
-      db.notice = { text: '', updatedAt: '' };
+      db.notice = { text: '', url: '', updatedAt: '' };
       saveDB();
       showToast('🗑️ Notice hata diya gaya.');
       renderDashboard('principal');
@@ -785,23 +796,32 @@
             <h3 class="text-sm font-bold text-blue-950">📢 Broadcast Notice (Visible on Home Screen &amp; All Dashboards)</h3>
             ${db.notice && db.notice.text ? `<button onclick="clearNotice()" class="text-xs text-red-600 hover:underline font-semibold">Clear Notice</button>` : ''}
           </div>
-          <div class="flex flex-col sm:flex-row gap-2">
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="principalNoticeInput"
+                type="text"
+                value="${(db.notice && db.notice.text) ? db.notice.text.replace(/"/g, '&quot;') : ''}"
+                placeholder="e.g. Tomorrow college will remain closed due to..."
+                class="flex-1 border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-900 focus:outline-none"
+              />
+              <select id="principalNoticeTarget" class="border rounded-xl px-3 py-2 text-xs font-semibold bg-white text-blue-950 focus:ring-2 focus:ring-blue-900 focus:outline-none">
+                <option value="all">👥 All Users</option>
+                <option value="student">🎓 Students Only</option>
+                <option value="teacher">👨‍🏫 Teaching Staff</option>
+                <option value="non_teaching">🏢 Non-Teaching Staff</option>
+              </select>
+              <button onclick="publishNotice()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl whitespace-nowrap">
+                Publish Notice
+              </button>
+            </div>
             <input
-              id="principalNoticeInput"
-              type="text"
-              value="${(db.notice && db.notice.text) ? db.notice.text.replace(/"/g, '&quot;') : ''}"
-              placeholder="e.g. Tomorrow college will remain closed due to..."
-              class="flex-1 border rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-900 focus:outline-none"
+              id="principalNoticeUrl"
+              type="url"
+              value="${(db.notice && db.notice.url) ? db.notice.url.replace(/"/g, '&quot;') : ''}"
+              placeholder="Optional: PDF / Google Drive / Circular / Image link (e.g. https://...)"
+              class="w-full border rounded-xl px-3 py-2 text-xs bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 focus:outline-none"
             />
-            <select id="principalNoticeTarget" class="border rounded-xl px-3 py-2 text-xs font-semibold bg-white text-blue-950 focus:ring-2 focus:ring-blue-900 focus:outline-none">
-              <option value="all">👥 All Users</option>
-              <option value="student">🎓 Students Only</option>
-              <option value="teacher">👨‍🏫 Teaching Staff</option>
-              <option value="non_teaching">🏢 Non-Teaching Staff</option>
-            </select>
-            <button onclick="publishNotice()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl whitespace-nowrap">
-              Publish Notice
-            </button>
           </div>
         </div>
 
