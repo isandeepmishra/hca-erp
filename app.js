@@ -57,6 +57,7 @@ window.staffFilter = window.staffFilter || { search: '', cls: '', term: '' };
 window.principalFilter = window.principalFilter || { search: '', cls: '', term: '' };
 window.staffActiveTab = window.staffActiveTab || 'students';
 window.principalActiveTab = window.principalActiveTab || 'students';
+window.publicFacultyTab = window.publicFacultyTab || 'teaching';
 window.editingTeacherIdx = null;
 window.editingNTIdx = null;
 
@@ -68,6 +69,11 @@ function switchStaffTab(tab) {
 function switchPrincipalTab(tab) {
   window.principalActiveTab = tab;
   renderDashboard('principal');
+}
+
+function switchPublicFacultyTab(tab) {
+  window.publicFacultyTab = tab;
+  openFacultyModal();
 }
 
 // Photo ko chhota (compress) karke save karne ka helper (Firebase 1MB limit bachane ke liye)
@@ -137,23 +143,58 @@ function teacherAvatarHtml(t, sizeClass = 'w-14 h-14 text-lg') {
 }
 
 function openFacultyModal() {
-  const sorted = getSortedTeachers();
+  const tab = window.publicFacultyTab || 'teaching';
+  const sortedTeachers = getSortedTeachers();
+  const sortedNT = getSortedNonTeaching();
   const list = document.getElementById('publicFacultyList');
-  if (!sorted.length) {
-    list.innerHTML = `<div class="sm:col-span-2 text-center py-8 text-sm text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office &amp; Library → + Add Teacher</strong> se teachers add karein.</div>`;
+
+  const tabBar = `
+    <div class="sm:col-span-2 flex flex-wrap gap-2 pb-3 mb-1 border-b">
+      <button onclick="switchPublicFacultyTab('teaching')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+        tab === 'teaching'
+          ? 'bg-blue-900 text-white shadow-sm'
+          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+      }">👨‍🏫 Teaching Staff (${sortedTeachers.length})</button>
+      <button onclick="switchPublicFacultyTab('nonteaching')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+        tab === 'nonteaching'
+          ? 'bg-purple-700 text-white shadow-sm'
+          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+      }">👥 Non-Teaching Staff (${sortedNT.length})</button>
+    </div>`;
+
+  let cardsHtml = '';
+
+  if (tab === 'teaching') {
+    cardsHtml = sortedTeachers.length
+      ? sortedTeachers.map(({ t, idx }) => `
+        <button onclick="openTeacherDetailModal(${idx})" class="text-left p-3.5 bg-slate-50 hover:bg-blue-50/70 border border-slate-200 hover:border-blue-300 rounded-xl flex items-start gap-3 transition cursor-pointer w-full">
+          ${teacherAvatarHtml(t, 'w-14 h-14 text-lg')}
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-sm text-blue-950 truncate">${t.name}</p>
+            ${t.designation ? `<p class="text-[11px] font-bold text-amber-700">${t.designation}</p>` : ''}
+            <p class="text-xs text-slate-600 mt-0.5">${t.dept || ''}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
+            <p class="text-xs text-slate-700 mt-1 truncate"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
+            <p class="text-[11px] text-blue-800 font-semibold mt-1.5">View Full Profile →</p>
+          </div>
+        </button>`).join('')
+      : `<div class="sm:col-span-2 text-center py-8 text-sm text-slate-500">Abhi koi teacher add nahi hua hai. <strong>Office &amp; Library → + Add Teacher</strong> se teachers add karein.</div>`;
   } else {
-    list.innerHTML = sorted.map(({ t, idx }) => `
-      <button onclick="openTeacherDetailModal(${idx})" class="text-left p-3.5 bg-slate-50 hover:bg-blue-50/70 border border-slate-200 hover:border-blue-300 rounded-xl flex items-start gap-3 transition cursor-pointer w-full">
-        ${teacherAvatarHtml(t, 'w-14 h-14 text-lg')}
-        <div class="min-w-0 flex-1">
-          <p class="font-bold text-sm text-blue-950 truncate">${t.name}</p>
-          ${t.designation ? `<p class="text-[11px] font-bold text-amber-700">${t.designation}</p>` : ''}
-          <p class="text-xs text-slate-600 mt-0.5">${t.dept || ''}${t.qual ? ' • ' + t.qual : ''}${t.exp ? ' (' + t.exp + ')' : ''}</p>
-          <p class="text-xs text-slate-700 mt-1 truncate"><strong>Subjects:</strong> ${t.subjects || 'N/A'}</p>
-          <p class="text-[11px] text-blue-800 font-semibold mt-1.5">View Full Profile →</p>
-        </div>
-      </button>`).join('');
+    cardsHtml = sortedNT.length
+      ? sortedNT.map(({ t, idx }) => `
+        <button onclick="openNonTeachingDetailModal(${idx})" class="text-left p-3.5 bg-slate-50 hover:bg-purple-50/70 border border-slate-200 hover:border-purple-300 rounded-xl flex items-start gap-3 transition cursor-pointer w-full">
+          ${teacherAvatarHtml(t, 'w-14 h-14 text-lg')}
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-sm text-blue-950 truncate">${t.name}</p>
+            ${t.designation ? `<p class="text-[11px] font-bold text-purple-700">${t.designation}</p>` : ''}
+            <p class="text-xs text-slate-600 mt-0.5">${t.dept || 'Office / Campus'}${t.qual ? ' • ' + t.qual : ''}</p>
+            <p class="text-xs text-slate-700 mt-1 truncate"><strong>Phone:</strong> ${t.phone || 'N/A'}</p>
+            <p class="text-[11px] text-purple-800 font-semibold mt-1.5">View Full Profile →</p>
+          </div>
+        </button>`).join('')
+      : `<div class="sm:col-span-2 text-center py-8 text-sm text-slate-500">Abhi koi Non-Teaching staff add nahi hua hai. <strong>Office &amp; Library → + Add Non-Teaching</strong> se add karein.</div>`;
   }
+
+  list.innerHTML = tabBar + cardsHtml;
   document.getElementById('facultyModal').classList.remove('hidden');
 }
 
