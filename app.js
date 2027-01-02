@@ -15,9 +15,10 @@ firebase.initializeApp(firebaseConfig);
 const cloudDB = firebase.firestore();
 // Purana document (sirf migration ke liye fallback)
 const CLOUD_DOC_LEGACY = cloudDB.collection('hca_erp').doc('campus_data');
-// Naye 3 alag documents (1MB limit khatam karne ke liye)
+// Naye 4 alag documents (1MB limit khatam karne ke liye)
 const DOC_STUDENTS = cloudDB.collection('hca_erp').doc('students');
 const DOC_TEACHERS = cloudDB.collection('hca_erp').doc('teachers');
+const DOC_NON_TEACHING = cloudDB.collection('hca_erp').doc('non_teaching');
 const DOC_SETTINGS = cloudDB.collection('hca_erp').doc('settings');
 
 const roleTitles = {
@@ -31,6 +32,7 @@ const db = {
   currentRole: null,
   students: [],
   teachers: [],
+  nonTeaching: [],
   timetable: [
     { start: '09:00', end: '09:40', time: '09:00 - 09:40 AM', subject: 'Data Structures', teacher: 'Prof. Rajesh Verma', room: 'Lab 2' },
     { start: '09:40', end: '10:20', time: '09:40 - 10:20 AM', subject: 'Operating Systems', teacher: 'Dr. Sunita Sharma', room: '104' },
@@ -50,11 +52,13 @@ const db = {
 const DB_KEY = 'hca_erp_permanent_data_v1';
 const SESSION_KEY = 'hca_erp_session_v1';
 
-// Active Tab & Filter State
+// Active Tab, Filter & Edit State
 window.staffFilter = window.staffFilter || { search: '', cls: '', term: '' };
 window.principalFilter = window.principalFilter || { search: '', cls: '', term: '' };
 window.staffActiveTab = window.staffActiveTab || 'students';
 window.principalActiveTab = window.principalActiveTab || 'students';
+window.editingTeacherIdx = null;
+window.editingNTIdx = null;
 
 function switchStaffTab(tab) {
   window.staffActiveTab = tab;
@@ -101,6 +105,12 @@ function getSortedTeachers() {
       const sb = (b.t.serial !== undefined && b.t.serial !== '' && !isNaN(b.t.serial)) ? Number(b.t.serial) : 99999;
       return sa - sb;
     });
+}
+
+function getSortedNonTeaching() {
+  return (db.nonTeaching || [])
+    .map((t, idx) => ({ t, idx }))
+    .sort((a, b) => (Number(a.t.serial) || 99999) - (Number(b.t.serial) || 99999));
 }
 
 function updateHomeNotice() {
@@ -223,6 +233,7 @@ function saveDB() {
   const localPayload = {
     students: db.students,
     teachers: db.teachers,
+    nonTeaching: db.nonTeaching || [],
     timetable: db.timetable,
     notice: db.notice,
     noticeHistory: db.noticeHistory || [],
@@ -242,6 +253,7 @@ function saveDB() {
   Promise.all([
     DOC_STUDENTS.set({ students: db.students, updatedAt: localPayload.updatedAt }),
     DOC_TEACHERS.set({ teachers: db.teachers, updatedAt: localPayload.updatedAt }),
+    DOC_NON_TEACHING.set({ nonTeaching: db.nonTeaching || [], updatedAt: localPayload.updatedAt }),
     DOC_SETTINGS.set({
       timetable: db.timetable,
       notice: db.notice,
@@ -266,6 +278,7 @@ function loadLocalDB() {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed.students)) db.students = parsed.students;
       if (Array.isArray(parsed.teachers)) db.teachers = parsed.teachers;
+      if (Array.isArray(parsed.nonTeaching)) db.nonTeaching = parsed.nonTeaching;
       if (Array.isArray(parsed.timetable) && parsed.timetable.length && parsed.timetable[0].start) db.timetable = parsed.timetable;
       if (parsed.notice) db.notice = parsed.notice;
       if (Array.isArray(parsed.noticeHistory)) db.noticeHistory = parsed.noticeHistory;
@@ -298,6 +311,7 @@ function syncLocalAndUI() {
     localStorage.setItem(DB_KEY, JSON.stringify({
       students: db.students,
       teachers: db.teachers,
+      nonTeaching: db.nonTeaching || [],
       timetable: db.timetable,
       notice: db.notice,
       noticeHistory: db.noticeHistory || [],
@@ -329,14 +343,14 @@ DOC_TEACHERS.get().then((snap) => {
         if (data.collegeOff) db.collegeOff = data.collegeOff;
         if (Array.isArray(data.docRequests)) db.docRequests = data.docRequests;
         saveDB();
-        showToast('✅ Purana data safely naye 3 cloud documents mein shift ho gaya!');
+        showToast('✅ Purana data safely naye cloud documents mein shift ho gaya!');
         syncLocalAndUI();
       }
     }).catch(() => {});
   }
 }).catch(() => {});
 
-// Real-time listeners for all 3 split documents
+// Real-time listeners for all 4 split documents
 DOC_STUDENTS.onSnapshot((doc) => {
   if (doc.exists && Array.isArray(doc.data().students)) {
     db.students = doc.data().students;
@@ -350,6 +364,13 @@ DOC_TEACHERS.onSnapshot((doc) => {
     syncLocalAndUI();
   }
 }, (err) => { console.error('Teachers sync error:', err); setCloudStatus('⚠️ Local Only'); });
+
+DOC_NON_TEACHING.onSnapshot((doc) => {
+  if (doc.exists && Array.isArray(doc.data().nonTeaching)) {
+    db.nonTeaching = doc.data().nonTeaching;
+    syncLocalAndUI();
+  }
+}, (err) => { console.error('Non-Teaching sync error:', err); });
 
 DOC_SETTINGS.onSnapshot((doc) => {
   if (doc.exists) {
@@ -1212,7 +1233,7 @@ function buildTimetableManagerHtml() {
 }
 
 // =========================================================
-// OFFICE & LIBRARY DASHBOARD (CLEAN TABBED INTERFACE)
+// TEACHERS & NON-TEACHING STAFF (EDIT + PIN DELETE)
 // =========================================================
 function buildStaffTeachersHtml() {
   const sorted = getSortedTeachers();
@@ -1232,18 +1253,138 @@ function buildStaffTeachersHtml() {
       <td class="p-3 text-slate-600 text-xs">${t.dept || 'N/A'}${t.qual ? ' • ' + t.qual : ''}</td>
       <td class="p-3 text-slate-600 text-xs">${t.subjects || 'N/A'}</td>
       <td class="p-3 whitespace-nowrap" onclick="event.stopPropagation()">
-        <button onclick="deleteTeacher(${idx})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Delete</button>
+        <div class="flex items-center gap-1.5">
+          <button onclick="editTeacher(${idx})" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Edit</button>
+          <button onclick="deleteTeacher(${idx})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Delete</button>
+        </div>
       </td>
     </tr>`).join('');
+}
+
+function editTeacher(idx) {
+  const t = db.teachers[idx];
+  if (!t) return;
+  window.editingTeacherIdx = idx;
+  const box = document.getElementById('teacherFormBox');
+  if (box) box.classList.remove('hidden');
+  document.getElementById('ntSerial').value = t.serial || '';
+  document.getElementById('ntName').value = t.name || '';
+  document.getElementById('ntDesignation').value = t.designation || '';
+  document.getElementById('ntDept').value = t.dept || '';
+  document.getElementById('ntQual').value = t.qual || '';
+  document.getElementById('ntExp').value = t.exp || '';
+  document.getElementById('ntSub').value = t.subjects || '';
+  document.getElementById('ntMeet').value = t.meet || '';
+  const cnt = document.getElementById('ntMeetCount');
+  if (cnt) cnt.textContent = (t.meet || '').length + ' / 2000';
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  showToast(`✏️ Editing <strong>${t.name}</strong> — badlav karke <strong>Save Teacher</strong> dabayein.`);
 }
 
 function deleteTeacher(idx) {
   const t = db.teachers[idx];
   if (!t) return;
-  if (!confirm(`Kya aap "${t.name}" ko faculty list se delete karna chahte hain?`)) return;
+  const pin = prompt(`"${t.name}" ko delete karne ke liye 4-digit Security PIN daalein:`);
+  if (pin === null) return;
+  if (pin.trim() !== ACCESS_PIN) {
+    return showToast('❌ Galat PIN! Teacher delete nahi hua.');
+  }
+  if (!confirm(`Confirm: Kya aap "${t.name}" ko faculty list se delete karna chahte hain?`)) return;
   db.teachers.splice(idx, 1);
   saveDB();
   showToast(`🗑️ Teacher <strong>${t.name}</strong> delete ho gaye.`);
+  renderDashboard('staff');
+}
+
+function buildStaffNonTeachingHtml() {
+  const sorted = getSortedNonTeaching();
+  if (!sorted.length) {
+    return `<tr><td colspan="6" class="p-6 text-center text-slate-500 text-sm">
+      Abhi koi Non-Teaching staff add nahi hua hai. Upar <strong>+ Add Non-Teaching</strong> button se add karein.
+    </td></tr>`;
+  }
+  return sorted.map(({ t, idx }) => `
+    <tr class="border-b hover:bg-purple-50/40 transition">
+      <td class="p-3 font-bold text-blue-950 whitespace-nowrap">${t.serial || '-'}</td>
+      <td class="p-3">${teacherAvatarHtml(t, 'w-10 h-10 text-sm')}</td>
+      <td class="p-3">
+        <div class="font-semibold text-slate-800 whitespace-nowrap">${t.name}</div>
+        ${t.designation ? `<div class="text-[11px] text-purple-700 font-semibold">${t.designation}</div>` : ''}
+      </td>
+      <td class="p-3 text-slate-600 text-xs">${t.dept || 'Office / Campus'}</td>
+      <td class="p-3 text-slate-600 text-xs">${t.phone || 'N/A'}</td>
+      <td class="p-3 whitespace-nowrap">
+        <div class="flex items-center gap-1.5">
+          <button onclick="editNonTeaching(${idx})" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Edit</button>
+          <button onclick="deleteNonTeaching(${idx})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Delete</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function addNonTeaching() {
+  const name = document.getElementById('ntsName').value.trim();
+  const serial = document.getElementById('ntsSerial').value.trim();
+  if (!name) return showToast('⚠️ Staff Name zaroori hai.');
+  if (!Array.isArray(db.nonTeaching)) db.nonTeaching = [];
+
+  const saveRecord = (photoData) => {
+    const existing = window.editingNTIdx !== null ? db.nonTeaching[window.editingNTIdx] : null;
+    const record = {
+      serial: serial ? Number(serial) : (existing ? existing.serial : db.nonTeaching.length + 1),
+      name,
+      designation: document.getElementById('ntsDesignation').value.trim(),
+      dept: document.getElementById('ntsDept').value.trim(),
+      phone: document.getElementById('ntsPhone').value.trim(),
+      photo: photoData || (existing ? existing.photo : '')
+    };
+    if (window.editingNTIdx !== null) {
+      db.nonTeaching[window.editingNTIdx] = record;
+      window.editingNTIdx = null;
+      showToast(`✅ Staff <strong>${name}</strong> update ho gaye!`);
+    } else {
+      db.nonTeaching.push(record);
+      showToast(`✅ Staff <strong>${name}</strong> cloud par save ho gaye!`);
+    }
+    saveDB();
+    renderDashboard('staff');
+  };
+
+  const fileInput = document.getElementById('ntsPhoto');
+  if (fileInput && fileInput.files && fileInput.files[0]) {
+    compressImage(fileInput.files[0], 200, 0.72).then(saveRecord);
+  } else {
+    saveRecord('');
+  }
+}
+
+function editNonTeaching(idx) {
+  const t = (db.nonTeaching || [])[idx];
+  if (!t) return;
+  window.editingNTIdx = idx;
+  const box = document.getElementById('nonTeachingFormBox');
+  if (box) box.classList.remove('hidden');
+  document.getElementById('ntsSerial').value = t.serial || '';
+  document.getElementById('ntsName').value = t.name || '';
+  document.getElementById('ntsDesignation').value = t.designation || '';
+  document.getElementById('ntsDept').value = t.dept || '';
+  document.getElementById('ntsPhone').value = t.phone || '';
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  showToast(`✏️ Editing <strong>${t.name}</strong> — badlav karke <strong>Save Non-Teaching Staff</strong> dabayein.`);
+}
+
+function deleteNonTeaching(idx) {
+  const t = (db.nonTeaching || [])[idx];
+  if (!t) return;
+  const pin = prompt(`"${t.name}" ko delete karne ke liye 4-digit Security PIN daalein:`);
+  if (pin === null) return;
+  if (pin.trim() !== ACCESS_PIN) {
+    return showToast('❌ Galat PIN! Staff delete nahi hua.');
+  }
+  if (!confirm(`Confirm: Kya aap "${t.name}" ko Non-Teaching list se delete karna chahte hain?`)) return;
+  db.nonTeaching.splice(idx, 1);
+  saveDB();
+  showToast(`🗑️ Staff <strong>${t.name}</strong> delete ho gaye.`);
   renderDashboard('staff');
 }
 
@@ -1308,6 +1449,9 @@ function buildDocRequestsPanelHtml() {
     </div>`;
 }
 
+// =========================================================
+// OFFICE & LIBRARY DASHBOARD (CLEAN TABBED INTERFACE)
+// =========================================================
 function renderStaff() {
   const f = window.staffFilter;
   const tab = window.staffActiveTab || 'students';
@@ -1427,10 +1571,34 @@ function renderStaff() {
       </div>
     </div>`;
 
+  const nonTeachingSection = `
+    <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+      <div class="p-4 border-b flex items-center justify-between">
+        <span class="font-bold text-blue-950 text-sm">👥 Non-Teaching Staff List (${(db.nonTeaching || []).length})</span>
+        <span class="text-[11px] text-slate-500">Sorted by Serial No.</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th class="p-3">Sr. No.</th>
+              <th class="p-3">Photo</th>
+              <th class="p-3">Name</th>
+              <th class="p-3">Section</th>
+              <th class="p-3">Phone</th>
+              <th class="p-3">Action</th>
+            </tr>
+          </thead>
+          <tbody>${buildStaffNonTeachingHtml()}</tbody>
+        </table>
+      </div>
+    </div>`;
+
   let activeContent = '';
   if (tab === 'students') activeContent = studentsSection;
   else if (tab === 'docs') activeContent = buildDocRequestsPanelHtml() || `<div class="bg-white rounded-2xl border p-8 text-center text-sm text-slate-500">Abhi koi DMC / Bonafide request nahi hai.</div>`;
   else if (tab === 'teachers') activeContent = teachersSection;
+  else if (tab === 'nonteaching') activeContent = nonTeachingSection;
   else if (tab === 'timetable') activeContent = buildTimetableManagerHtml();
   else if (tab === 'status') activeContent = statusSection;
 
@@ -1439,7 +1607,8 @@ function renderStaff() {
       <h2 class="text-xl font-bold text-blue-950">Clerical Office &amp; Library Desk</h2>
       <div class="flex flex-wrap gap-2">
         <button onclick="toggleForm('studentFormBox')" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add Student</button>
-        <button onclick="toggleForm('teacherFormBox')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl">+ Add Teacher</button>
+        <button onclick="window.editingTeacherIdx=null; toggleForm('teacherFormBox')" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl">+ Add Teacher</button>
+        <button onclick="window.editingNTIdx=null; toggleForm('nonTeachingFormBox')" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold px-3 py-2 rounded-xl">+ Add Non-Teaching</button>
         <button onclick="document.getElementById('excelImportInput').click()" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-3 py-2 rounded-xl">📥 Import Excel</button>
         <input id="excelImportInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExcel(event)" />
         <button onclick="exportExcel()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl">📤 Export Excel</button>
@@ -1470,7 +1639,7 @@ function renderStaff() {
     </div>
 
     <div id="teacherFormBox" class="hidden bg-white rounded-2xl shadow-sm border p-4 mb-4">
-      <h3 class="font-bold text-blue-950 mb-3">Add New Teacher</h3>
+      <h3 class="font-bold text-blue-950 mb-3">Add / Edit Teacher</h3>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
         <input id="ntSerial" type="number" min="1" placeholder="Serial No. (e.g. 1, 2, 3)" class="border rounded-lg px-3 py-2" />
         <input id="ntName" placeholder="Teacher Name" class="border rounded-lg px-3 py-2" />
@@ -1485,7 +1654,7 @@ function renderStaff() {
             maxlength="2000"
             rows="4"
             oninput="document.getElementById('ntMeetCount').textContent = this.value.length + ' / 2000'"
-            placeholder=""
+            placeholder="Additional details / bio..."
             class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-900 focus:outline-none"
           ></textarea>
           <p id="ntMeetCount" class="text-[11px] text-slate-400 text-right mt-0.5">0 / 2000</p>
@@ -1498,10 +1667,24 @@ function renderStaff() {
       <button onclick="addTeacher()" class="mt-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg">Save Teacher</button>
     </div>
 
+    <div id="nonTeachingFormBox" class="hidden bg-white rounded-2xl shadow-sm border p-4 mb-4">
+      <h3 class="font-bold text-blue-950 mb-3">Add / Edit Non-Teaching Staff</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+        <input id="ntsSerial" type="number" min="1" placeholder="Serial No. (e.g. 1, 2, 3)" class="border rounded-lg px-3 py-2" />
+        <input id="ntsName" placeholder="Staff Name" class="border rounded-lg px-3 py-2" />
+        <input id="ntsDesignation" placeholder="Designation (e.g. Clerk, Peon, Librarian)" class="border rounded-lg px-3 py-2" />
+        <input id="ntsDept" placeholder="Section / Office" class="border rounded-lg px-3 py-2" />
+        <input id="ntsPhone" placeholder="Phone No." class="border rounded-lg px-3 py-2" />
+        <input id="ntsPhoto" type="file" accept="image/*" class="border rounded-lg px-2 py-1.5 text-xs" />
+      </div>
+      <button onclick="addNonTeaching()" class="mt-3 bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs px-4 py-2 rounded-lg">Save Non-Teaching Staff</button>
+    </div>
+
     <div class="flex flex-wrap items-center gap-2 mb-4 pb-2 border-b overflow-x-auto">
       ${tabBtn('students', `🎓 Students (${db.students.length})`)}
       ${tabBtn('docs', `📄 DMC Requests`, pendingBadge)}
       ${tabBtn('teachers', `👨‍🏫 Teachers (${db.teachers.length})`)}
+      ${tabBtn('nonteaching', `👥 Non-Teaching (${(db.nonTeaching || []).length})`)}
       ${tabBtn('timetable', `🗓️ Timetable`)}
       ${tabBtn('status', `${isOff ? '🔴' : '🟢'} Holiday / Status`)}
     </div>
@@ -1641,8 +1824,9 @@ function addTeacher() {
   if (!name) return showToast('⚠️ Teacher Name zaroori hai.');
 
   const saveTeacherRecord = (photoData) => {
-    db.teachers.push({
-      serial: serial ? Number(serial) : db.teachers.length + 1,
+    const existing = window.editingTeacherIdx !== null ? db.teachers[window.editingTeacherIdx] : null;
+    const record = {
+      serial: serial ? Number(serial) : (existing ? existing.serial : db.teachers.length + 1),
       name,
       designation: document.getElementById('ntDesignation').value.trim(),
       dept: document.getElementById('ntDept').value.trim(),
@@ -1650,10 +1834,17 @@ function addTeacher() {
       exp: document.getElementById('ntExp').value.trim(),
       subjects: document.getElementById('ntSub').value.trim(),
       meet: document.getElementById('ntMeet').value.trim(),
-      photo: photoData || ''
-    });
+      photo: photoData || (existing ? existing.photo : '')
+    };
+    if (window.editingTeacherIdx !== null) {
+      db.teachers[window.editingTeacherIdx] = record;
+      window.editingTeacherIdx = null;
+      showToast(`✅ Teacher <strong>${name}</strong> update ho gaye!`);
+    } else {
+      db.teachers.push(record);
+      showToast(`✅ Teacher <strong>${name}</strong> cloud par save ho gaye!`);
+    }
     saveDB();
-    showToast(`✅ Teacher <strong>${name}</strong> cloud par save ho gaye!`);
     renderDashboard('staff');
   };
 
