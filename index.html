@@ -118,8 +118,17 @@
         Estd. 1924 • Smart Campus ERP
       </span>
 
-      <div class="w-24 h-24 md:w-28 md:h-28 mb-4 drop-shadow-2xl">
-        <img src="icon-512.png" alt="Hindu College, Amritsar Logo" class="w-full h-full object-contain rounded-full bg-white p-1.5 shadow-2xl border-2 border-amber-400" />
+      <div class="logo-flip-wrap w-24 h-24 md:w-28 md:h-28 mb-4 drop-shadow-2xl" onclick="this.classList.toggle('flipped')" title="Tap to flip logo">
+        <div class="logo-flip-inner">
+          <!-- Front Logo -->
+          <div class="logo-flip-face">
+            <img src="icon-512.png" alt="Hindu College, Amritsar Logo" class="w-full h-full object-contain rounded-full bg-white p-1.5 shadow-2xl border-2 border-amber-400" />
+          </div>
+          <!-- Back Logo (Flip hone par) -->
+          <div class="logo-flip-face logo-flip-back">
+            <img src="logo-back.png" alt="Hindu College Alternate Logo" class="w-full h-full object-contain rounded-full bg-white p-1.5 shadow-2xl border-2 border-amber-400" />
+          </div>
+        </div>
       </div>
 
       <p class="text-amber-300 font-semibold tracking-widest text-xs uppercase mb-1">Welcome to</p>
