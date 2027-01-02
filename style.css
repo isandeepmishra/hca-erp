@@ -72,3 +72,20 @@ body {
 .logo-flip-back {
   transform: rotateY(180deg);
 }
+
+/* Sample 2: Dynamic Modern Mesh Gradient Background */
+.hca-mesh-bg {
+  background:
+    radial-gradient(at 85% 90%, rgba(251, 191, 36, 0.55) 0px, transparent 50%),
+    radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.35) 0px, transparent 50%),
+    radial-gradient(at 80% 10%, rgba(99, 102, 241, 0.45) 0px, transparent 55%),
+    linear-gradient(-45deg, #0f172a, #1e3a8a, #1d4ed8, #312e81);
+  background-size: 160% 160%, 160% 160%, 160% 160%, 400% 400%;
+  animation: hcaMeshMove 12s ease infinite;
+}
+
+@keyframes hcaMeshMove {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
