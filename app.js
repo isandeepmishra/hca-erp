@@ -13,7 +13,12 @@ const firebaseConfig = {
 
 firebase.initializeApp(firebaseConfig);
 const cloudDB = firebase.firestore();
-const CLOUD_DOC = cloudDB.collection('hca_erp').doc('campus_data');
+// Purana document (sirf migration ke liye fallback)
+const CLOUD_DOC_LEGACY = cloudDB.collection('hca_erp').doc('campus_data');
+// Naye 3 alag documents (1MB limit khatam karne ke liye)
+const DOC_STUDENTS = cloudDB.collection('hca_erp').doc('students');
+const DOC_TEACHERS = cloudDB.collection('hca_erp').doc('teachers');
+const DOC_SETTINGS = cloudDB.collection('hca_erp').doc('settings');
 
 const roleTitles = {
   principal: 'Principal Login',
@@ -59,6 +64,33 @@ function switchStaffTab(tab) {
 function switchPrincipalTab(tab) {
   window.principalActiveTab = tab;
   renderDashboard('principal');
+}
+
+// Photo ko chhota (compress) karke save karne ka helper (Firebase 1MB limit bachane ke liye)
+function compressImage(file, maxSize = 200, quality = 0.72) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width;
+        let h = img.height;
+        if (w > h) {
+          if (w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+        } else {
+          if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(e.target.result);
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function getSortedTeachers() {
@@ -188,7 +220,7 @@ function setCloudStatus(text) {
 }
 
 function saveDB() {
-  const payload = {
+  const localPayload = {
     students: db.students,
     teachers: db.teachers,
     timetable: db.timetable,
@@ -198,18 +230,32 @@ function saveDB() {
     docRequests: db.docRequests || [],
     updatedAt: new Date().toISOString()
   };
+
   try {
-    localStorage.setItem(DB_KEY, JSON.stringify(payload));
+    localStorage.setItem(DB_KEY, JSON.stringify(localPayload));
   } catch (e) {
     console.error('Local save error:', e);
   }
   updateHomeNotice();
   setCloudStatus('☁️ Saving...');
-  CLOUD_DOC.set(payload)
+
+  Promise.all([
+    DOC_STUDENTS.set({ students: db.students, updatedAt: localPayload.updatedAt }),
+    DOC_TEACHERS.set({ teachers: db.teachers, updatedAt: localPayload.updatedAt }),
+    DOC_SETTINGS.set({
+      timetable: db.timetable,
+      notice: db.notice,
+      noticeHistory: db.noticeHistory || [],
+      collegeOff: db.collegeOff || { isOff: false, reason: '' },
+      docRequests: db.docRequests || [],
+      updatedAt: localPayload.updatedAt
+    })
+  ])
     .then(() => setCloudStatus('☁️ Live Synced'))
     .catch((err) => {
       console.error('Cloud save error:', err);
-      setCloudStatus('⚠️ Local Only');
+      setCloudStatus('⚠️ Sync Failed');
+      showToast('⚠️ Firebase save error: ' + (err.message || 'Check size/connection'));
     });
 }
 
@@ -247,32 +293,75 @@ function restoreSession() {
   }
 }
 
+function syncLocalAndUI() {
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify({
+      students: db.students,
+      teachers: db.teachers,
+      timetable: db.timetable,
+      notice: db.notice,
+      noticeHistory: db.noticeHistory || [],
+      collegeOff: db.collegeOff || { isOff: false, reason: '' },
+      docRequests: db.docRequests || []
+    }));
+  } catch (e) {}
+  setCloudStatus('☁️ Live Synced');
+  updateHomeNotice();
+  ensureStudentPins();
+  if (db.currentRole) renderDashboard(db.currentRole);
+}
+
 loadLocalDB();
 updateHomeNotice();
 restoreSession();
 
-CLOUD_DOC.onSnapshot((doc) => {
-  if (doc.exists) {
-    const data = doc.data();
-    if (Array.isArray(data.students)) db.students = data.students;
-    if (Array.isArray(data.teachers)) db.teachers = data.teachers;
-    if (Array.isArray(data.timetable) && data.timetable.length && data.timetable[0].start) db.timetable = data.timetable;
-    if (data.notice) db.notice = data.notice;
-    if (Array.isArray(data.noticeHistory)) db.noticeHistory = data.noticeHistory;
-    if (data.collegeOff) db.collegeOff = data.collegeOff;
-    if (Array.isArray(data.docRequests)) db.docRequests = data.docRequests;
-    try { localStorage.setItem(DB_KEY, JSON.stringify(data)); } catch (e) {}
-    setCloudStatus('☁️ Live Synced');
-    updateHomeNotice();
-    ensureStudentPins();
-    if (db.currentRole) renderDashboard(db.currentRole);
-  } else {
-    setCloudStatus('☁️ Cloud Ready');
+// Auto-migration check: agar naye documents nahi hain to purane campus_data se load karke split karein
+DOC_TEACHERS.get().then((snap) => {
+  if (!snap.exists) {
+    CLOUD_DOC_LEGACY.get().then((oldDoc) => {
+      if (oldDoc.exists) {
+        const data = oldDoc.data();
+        if (Array.isArray(data.students)) db.students = data.students;
+        if (Array.isArray(data.teachers)) db.teachers = data.teachers;
+        if (Array.isArray(data.timetable) && data.timetable.length && data.timetable[0].start) db.timetable = data.timetable;
+        if (data.notice) db.notice = data.notice;
+        if (Array.isArray(data.noticeHistory)) db.noticeHistory = data.noticeHistory;
+        if (data.collegeOff) db.collegeOff = data.collegeOff;
+        if (Array.isArray(data.docRequests)) db.docRequests = data.docRequests;
+        saveDB();
+        showToast('✅ Purana data safely naye 3 cloud documents mein shift ho gaya!');
+        syncLocalAndUI();
+      }
+    }).catch(() => {});
   }
-}, (err) => {
-  console.error('Firebase listen error:', err);
-  setCloudStatus('⚠️ Local Only');
-});
+}).catch(() => {});
+
+// Real-time listeners for all 3 split documents
+DOC_STUDENTS.onSnapshot((doc) => {
+  if (doc.exists && Array.isArray(doc.data().students)) {
+    db.students = doc.data().students;
+    syncLocalAndUI();
+  }
+}, (err) => { console.error('Students sync error:', err); setCloudStatus('⚠️ Local Only'); });
+
+DOC_TEACHERS.onSnapshot((doc) => {
+  if (doc.exists && Array.isArray(doc.data().teachers)) {
+    db.teachers = doc.data().teachers;
+    syncLocalAndUI();
+  }
+}, (err) => { console.error('Teachers sync error:', err); setCloudStatus('⚠️ Local Only'); });
+
+DOC_SETTINGS.onSnapshot((doc) => {
+  if (doc.exists) {
+    const d = doc.data();
+    if (Array.isArray(d.timetable) && d.timetable.length && d.timetable[0].start) db.timetable = d.timetable;
+    if (d.notice) db.notice = d.notice;
+    if (Array.isArray(d.noticeHistory)) db.noticeHistory = d.noticeHistory;
+    if (d.collegeOff) db.collegeOff = d.collegeOff;
+    if (Array.isArray(d.docRequests)) db.docRequests = d.docRequests;
+    syncLocalAndUI();
+  }
+}, (err) => { console.error('Settings sync error:', err); setCloudStatus('⚠️ Local Only'); });
 
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -1540,9 +1629,7 @@ function addStudent() {
   };
 
   if (fileInput.files && fileInput.files[0]) {
-    const reader = new FileReader();
-    reader.onload = (e) => saveRecord(e.target.result);
-    reader.readAsDataURL(fileInput.files[0]);
+    compressImage(fileInput.files[0], 200, 0.72).then(saveRecord);
   } else {
     saveRecord('');
   }
@@ -1572,9 +1659,7 @@ function addTeacher() {
 
   const fileInput = document.getElementById('ntPhoto');
   if (fileInput && fileInput.files && fileInput.files[0]) {
-    const reader = new FileReader();
-    reader.onload = (e) => saveTeacherRecord(e.target.result);
-    reader.readAsDataURL(fileInput.files[0]);
+    compressImage(fileInput.files[0], 200, 0.72).then(saveTeacherRecord);
   } else {
     saveTeacherRecord('');
   }
