@@ -1,5 +1,5 @@
 importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
-const CACHE_NAME = 'hca-erp-v38';
+const CACHE_NAME = 'hca-erp-v39';
 const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json', '/icon-192.png', '/icon-512.png', '/logo-back.png'];
 
 self.addEventListener('install', (e) => {
