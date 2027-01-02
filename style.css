@@ -73,14 +73,14 @@ body {
   transform: rotateY(180deg);
 }
 
-/* Sample 2: Dynamic Modern Mesh Gradient Background */
+/* Final Theme: Bhagwa / Saffron Modern Mesh Gradient */
 .hca-mesh-bg {
   background:
-    radial-gradient(at 85% 90%, rgba(251, 191, 36, 0.55) 0px, transparent 50%),
-    radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.35) 0px, transparent 50%),
-    radial-gradient(at 80% 10%, rgba(99, 102, 241, 0.45) 0px, transparent 55%),
-    linear-gradient(-45deg, #0f172a, #1e3a8a, #1d4ed8, #312e81);
-  background-size: 160% 160%, 160% 160%, 160% 160%, 400% 400%;
+    radial-gradient(at 85% 15%, rgba(251, 191, 36, 0.45) 0px, transparent 52%),
+    radial-gradient(at 15% 85%, rgba(234, 88, 12, 0.55) 0px, transparent 55%),
+    radial-gradient(at 50% 50%, rgba(249, 115, 22, 0.35) 0px, transparent 60%),
+    linear-gradient(135deg, #7c2d12 0%, #c2410c 42%, #ea580c 72%, #9a3412 100%);
+  background-size: 160% 160%, 160% 160%, 160% 160%, 300% 300%;
   animation: hcaMeshMove 12s ease infinite;
 }
 
@@ -88,4 +88,24 @@ body {
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
   100% { background-position: 0% 50%; }
+}
+
+/* Glassmorphism Login Cards (Golden-Saffron Border) */
+.bhagwa-card {
+  background: rgba(124, 45, 18, 0.38);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 8px 24px rgba(67, 20, 7, 0.35);
+}
+
+.bhagwa-card:hover {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  border-color: #fef08a;
+  color: #431407;
+  transform: translateY(-2px);
+}
+
+.bhagwa-card:hover svg {
+  color: #431407;
 }
