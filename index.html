@@ -1247,6 +1247,87 @@
     }
 
     // =========================================================
+    // TIMETABLE MANAGER (ADD / EDIT / DELETE PERIODS)
+    // =========================================================
+    function formatTime12(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return '';
+      let [h, m] = hhmm.split(':').map(Number);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+
+    function addTimetablePeriod() {
+      if (!Array.isArray(db.timetable)) db.timetable = [];
+      db.timetable.push({
+        start: '14:20',
+        end: '15:00',
+        time: '02:20 PM - 03:00 PM',
+        subject: 'New Subject',
+        teacher: 'Faculty',
+        room: '101'
+      });
+      saveDB();
+      showToast('➕ Naya period add ho gaya! Edit karke Save karein.');
+      renderDashboard('staff');
+    }
+
+    function deleteTimetablePeriod(idx) {
+      if (!Array.isArray(db.timetable)) return;
+      db.timetable.splice(idx, 1);
+      saveDB();
+      showToast('🗑️ Period delete ho gaya.');
+      renderDashboard('staff');
+    }
+
+    function updateTimetableField(idx, field, val) {
+      if (!db.timetable || !db.timetable[idx]) return;
+      db.timetable[idx][field] = val;
+      if (field === 'start' || field === 'end') {
+        const s = db.timetable[idx].start;
+        const e = db.timetable[idx].end;
+        db.timetable[idx].time = `${formatTime12(s)} - ${formatTime12(e)}`;
+      }
+    }
+
+    function saveTimetableChanges() {
+      saveDB();
+      showToast('✅ Timetable save & live sync ho gaya! Student View mein turant dikhega.');
+      renderDashboard('staff');
+    }
+
+    function buildTimetableManagerHtml() {
+      const list = Array.isArray(db.timetable) ? db.timetable : [];
+      const rows = list.length
+        ? list.map((t, i) => `
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2 p-2.5 border-b last:border-b-0 items-center bg-white hover:bg-slate-50">
+            <input type="time" value="${t.start || ''}" onchange="updateTimetableField(${i}, 'start', this.value)" class="md:col-span-2 border rounded-lg px-2 py-1.5 text-xs font-semibold" />
+            <input type="time" value="${t.end || ''}" onchange="updateTimetableField(${i}, 'end', this.value)" class="md:col-span-2 border rounded-lg px-2 py-1.5 text-xs font-semibold" />
+            <input type="text" value="${(t.subject || '').replace(/"/g, '&quot;')}" oninput="updateTimetableField(${i}, 'subject', this.value)" placeholder="Subject" class="md:col-span-3 border rounded-lg px-2.5 py-1.5 text-xs font-semibold" />
+            <input type="text" value="${(t.teacher || '').replace(/"/g, '&quot;')}" oninput="updateTimetableField(${i}, 'teacher', this.value)" placeholder="Teacher" class="md:col-span-2 border rounded-lg px-2.5 py-1.5 text-xs" />
+            <input type="text" value="${(t.room || '').replace(/"/g, '&quot;')}" oninput="updateTimetableField(${i}, 'room', this.value)" placeholder="Room" class="md:col-span-2 border rounded-lg px-2.5 py-1.5 text-xs" />
+            <button onclick="deleteTimetablePeriod(${i})" class="md:col-span-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs px-2 py-1.5 rounded-lg">Delete</button>
+          </div>
+        `).join('')
+        : `<p class="p-4 text-xs text-slate-500 text-center">Abhi koi period nahi hai. <strong>+ Add Period</strong> se add karein.</p>`;
+
+      return `
+        <div class="bg-white rounded-2xl shadow-sm border overflow-hidden mt-6">
+          <div class="p-4 bg-slate-50 border-b flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-blue-950 text-sm">🗓️ Timetable Manager (Edit / Add Periods)</h3>
+              <p class="text-[11px] text-slate-500">Yahan se time, subject, teacher aur room badlein • Student View mein live update hoga</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="addTimetablePeriod()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg">+ Add Period</button>
+              <button onclick="saveTimetableChanges()" class="bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs px-3 py-1.5 rounded-lg">💾 Save Timetable</button>
+            </div>
+          </div>
+          <div class="max-h-96 overflow-y-auto">${rows}</div>
+        </div>`;
+    }
+
+    // =========================================================
     // OFFICE & LIBRARY DASHBOARD
     // =========================================================
     function buildStaffTeachersHtml() {
@@ -1509,7 +1590,9 @@
               <tbody>${buildStaffTeachersHtml()}</tbody>
             </table>
           </div>
-        </div>`;
+        </div>
+
+        ${buildTimetableManagerHtml()}`;
     }
 
     function buildStaffCardsHtml() {
