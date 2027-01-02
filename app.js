@@ -205,6 +205,46 @@ function openTeacherDetailModal(idx) {
   document.getElementById('teacherDetailModal').classList.remove('hidden');
 }
 
+function openNonTeachingDetailModal(idx) {
+  const t = (db.nonTeaching || [])[idx];
+  if (!t) return;
+  document.getElementById('teacherDetailContent').innerHTML = `
+    <div class="flex items-start justify-between gap-4 pb-4 border-b">
+      <div class="flex items-center gap-4">
+        ${teacherAvatarHtml(t, 'w-20 h-20 text-2xl')}
+        <div>
+          <h3 class="text-xl font-extrabold text-blue-950">${t.name}</h3>
+          ${t.designation ? `<span class="inline-block mt-1 text-xs font-bold bg-purple-100 text-purple-800 px-2.5 py-0.5 rounded-full">${t.designation}</span>` : ''}
+          ${t.dept ? `<p class="text-xs text-slate-500 mt-1">${t.dept}</p>` : ''}
+        </div>
+      </div>
+      <button onclick="closeTeacherDetailModal()" class="text-slate-400 hover:text-slate-800 text-2xl leading-none font-bold">&times;</button>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-4 text-xs">
+      <div class="bg-slate-50 border rounded-xl p-3">
+        <p class="text-[11px] text-slate-500 font-semibold uppercase">Qualification / Education</p>
+        <p class="font-bold text-slate-800 mt-0.5">${t.qual || 'N/A'}</p>
+      </div>
+      <div class="bg-slate-50 border rounded-xl p-3">
+        <p class="text-[11px] text-slate-500 font-semibold uppercase">Phone No.</p>
+        <p class="font-bold text-slate-800 mt-0.5">${t.phone || 'N/A'}</p>
+      </div>
+    </div>
+
+    ${t.bio ? `
+      <div class="bg-purple-50/70 border-l-4 border-purple-700 rounded-r-xl p-4 mb-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-purple-900 mb-1.5">Additional Information / Bio</p>
+        <p class="text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">${t.bio}</p>
+      </div>` : ''}
+
+    <div class="flex justify-end pt-2 border-t">
+      <button onclick="closeTeacherDetailModal()" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold px-5 py-2.5 rounded-xl">Close</button>
+    </div>
+  `;
+  document.getElementById('teacherDetailModal').classList.remove('hidden');
+}
+
 function closeTeacherDetailModal() {
   document.getElementById('teacherDetailModal').classList.add('hidden');
 }
@@ -1304,16 +1344,16 @@ function buildStaffNonTeachingHtml() {
     </td></tr>`;
   }
   return sorted.map(({ t, idx }) => `
-    <tr class="border-b hover:bg-purple-50/40 transition">
+    <tr onclick="openNonTeachingDetailModal(${idx})" class="border-b hover:bg-purple-50/40 cursor-pointer transition">
       <td class="p-3 font-bold text-blue-950 whitespace-nowrap">${t.serial || '-'}</td>
       <td class="p-3">${teacherAvatarHtml(t, 'w-10 h-10 text-sm')}</td>
       <td class="p-3">
         <div class="font-semibold text-slate-800 whitespace-nowrap">${t.name}</div>
         ${t.designation ? `<div class="text-[11px] text-purple-700 font-semibold">${t.designation}</div>` : ''}
       </td>
-      <td class="p-3 text-slate-600 text-xs">${t.dept || 'Office / Campus'}</td>
+      <td class="p-3 text-slate-600 text-xs">${t.dept || 'Office / Campus'}${t.qual ? ' • ' + t.qual : ''}</td>
       <td class="p-3 text-slate-600 text-xs">${t.phone || 'N/A'}</td>
-      <td class="p-3 whitespace-nowrap">
+      <td class="p-3 whitespace-nowrap" onclick="event.stopPropagation()">
         <div class="flex items-center gap-1.5">
           <button onclick="editNonTeaching(${idx})" class="bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Edit</button>
           <button onclick="deleteNonTeaching(${idx})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Delete</button>
@@ -1335,7 +1375,9 @@ function addNonTeaching() {
       name,
       designation: document.getElementById('ntsDesignation').value.trim(),
       dept: document.getElementById('ntsDept').value.trim(),
+      qual: document.getElementById('ntsQual').value.trim(),
       phone: document.getElementById('ntsPhone').value.trim(),
+      bio: document.getElementById('ntsBio').value.trim(),
       photo: photoData || (existing ? existing.photo : '')
     };
     if (window.editingNTIdx !== null) {
@@ -1368,7 +1410,11 @@ function editNonTeaching(idx) {
   document.getElementById('ntsName').value = t.name || '';
   document.getElementById('ntsDesignation').value = t.designation || '';
   document.getElementById('ntsDept').value = t.dept || '';
+  document.getElementById('ntsQual').value = t.qual || '';
   document.getElementById('ntsPhone').value = t.phone || '';
+  document.getElementById('ntsBio').value = t.bio || '';
+  const cnt = document.getElementById('ntsBioCount');
+  if (cnt) cnt.textContent = (t.bio || '').length + ' / 2000';
   box.scrollIntoView({ behavior: 'smooth', block: 'center' });
   showToast(`✏️ Editing <strong>${t.name}</strong> — badlav karke <strong>Save Non-Teaching Staff</strong> dabayein.`);
 }
@@ -1575,7 +1621,7 @@ function renderStaff() {
     <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
       <div class="p-4 border-b flex items-center justify-between">
         <span class="font-bold text-blue-950 text-sm">👥 Non-Teaching Staff List (${(db.nonTeaching || []).length})</span>
-        <span class="text-[11px] text-slate-500">Sorted by Serial No.</span>
+        <span class="text-[11px] text-slate-500">Sorted by Serial No. • Click row for full card</span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
@@ -1584,7 +1630,7 @@ function renderStaff() {
               <th class="p-3">Sr. No.</th>
               <th class="p-3">Photo</th>
               <th class="p-3">Name</th>
-              <th class="p-3">Section</th>
+              <th class="p-3">Section / Qual.</th>
               <th class="p-3">Phone</th>
               <th class="p-3">Action</th>
             </tr>
@@ -1674,8 +1720,23 @@ function renderStaff() {
         <input id="ntsName" placeholder="Staff Name" class="border rounded-lg px-3 py-2" />
         <input id="ntsDesignation" placeholder="Designation (e.g. Clerk, Peon, Librarian)" class="border rounded-lg px-3 py-2" />
         <input id="ntsDept" placeholder="Section / Office" class="border rounded-lg px-3 py-2" />
+        <input id="ntsQual" placeholder="Qualification / Education" class="border rounded-lg px-3 py-2" />
         <input id="ntsPhone" placeholder="Phone No." class="border rounded-lg px-3 py-2" />
-        <input id="ntsPhoto" type="file" accept="image/*" class="border rounded-lg px-2 py-1.5 text-xs" />
+        <div class="md:col-span-3">
+          <textarea
+            id="ntsBio"
+            maxlength="2000"
+            rows="4"
+            oninput="document.getElementById('ntsBioCount').textContent = this.value.length + ' / 2000'"
+            placeholder="Additional details / bio..."
+            class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-purple-700 focus:outline-none"
+          ></textarea>
+          <p id="ntsBioCount" class="text-[11px] text-slate-400 text-right mt-0.5">0 / 2000</p>
+        </div>
+        <div class="md:col-span-3 flex flex-wrap items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2">
+          <label for="ntsPhoto" class="text-xs font-semibold text-slate-700">Staff Photo (Optional):</label>
+          <input id="ntsPhoto" type="file" accept="image/*" class="text-xs" />
+        </div>
       </div>
       <button onclick="addNonTeaching()" class="mt-3 bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs px-4 py-2 rounded-lg">Save Non-Teaching Staff</button>
     </div>
